@@ -21,7 +21,7 @@ export default async function LessonPage({ params }: Props) {
   if (!lesson) notFound();
 
   const [communityVideos, progressRow] = await Promise.all([
-    getCommunityVideos({ status: "approved", lessonId: lesson.id }),
+    getCommunityVideos({ status: "approved", lessonId: lesson.id, maskUrl: true }),
     user
       ? queryOne<{ completed: boolean }>(
           `SELECT completed FROM user_progress WHERE user_id = $1 AND lesson_id = $2`,

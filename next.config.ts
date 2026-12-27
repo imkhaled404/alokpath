@@ -22,6 +22,8 @@ const securityHeaders = [
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' https://fonts.gstatic.com data:",
       "img-src 'self' data: blob: https:",
+      "media-src 'self' https: blob: data:",
+      "frame-src 'self' https://www.youtube.com https://www.youtube-nocookie.com https://drive.google.com",
       "connect-src 'self' https://sandbox.sslcommerz.com https://securepay.sslcommerz.com https://tokenized.sandbox.bka.sh https://tokenized.pay.bka.sh",
       "frame-ancestors 'none'",
       "base-uri 'self'",

@@ -22,7 +22,8 @@ import ThreeDViewer from "./ThreeDViewer";
 import InteractiveChart from "./InteractiveChart";
 import InteractiveActivity from "./InteractiveActivity";
 import QuizSection from "./QuizSection";
-import CommunityVideoPromptModal from "./CommunityVideoPromptModal";
+import TeacherLectureModal from "./TeacherLectureModal";
+import ProtectedYouTubePlayer from "../ProtectedYouTubePlayer";
 
 interface Props {
   lesson: Lesson;
@@ -44,6 +45,7 @@ export default function LessonStudio({
   const [activeTab, setActiveTab] = useState<
     "video" | "3d" | "chart" | "activity" | "quiz" | "notes"
   >("video");
+  const [selectedLectureIdx, setSelectedLectureIdx] = useState(0);
   const [completed, setCompleted] = useState(initialCompleted);
   const [saving, setSaving] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
@@ -313,36 +315,41 @@ export default function LessonStudio({
               )}
             </div>
 
-            {/* Approved Community Videos for this lesson */}
+            {/* Approved Teacher Lecture Series for this lesson */}
             {communityVideos.length > 0 && (
-              <div style={{ marginTop: 28 }}>
-                <h3 style={{ fontSize: 21, marginBottom: 14 }}>
-                  এই পাঠে শিক্ষার্থী ও শিক্ষকদের বানানো ভিডিও ({toBn(communityVideos.length)})
-                </h3>
-                <div className="video-cards-grid">
-                  {communityVideos.map((cv) => (
-                    <div key={cv.id} className="card card-pad">
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>
-                        <span className="badge badge-green">
-                          <Video size={12} /> {cv.duration_label}
-                        </span>
-                        <span style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>{cv.tool_used}</span>
-                      </div>
-                      <h4 style={{ fontSize: 17, marginBottom: 6 }}>{cv.title_bn}</h4>
-                      <p style={{ fontSize: 14, color: "var(--ink-secondary)", margin: "0 0 12px" }}>
-                        {cv.script_summary_bn}
-                      </p>
-                      <div style={{ fontSize: 13, color: "var(--ink-muted)" }}>
-                        নির্মাতা: <strong>{cv.author_name}</strong> ({cv.author_role}, {cv.author_district})
-                      </div>
+              <div className="card card-pad" style={{ marginTop: 28 }}>
+                <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 10, marginBottom: 16 }}>
+                  <div>
+                    <span className="badge badge-green" style={{ marginBottom: 6 }}>
+                      <Video size={12} /> শিক্ষকের ক্লাস লেকচার সিরিজ
+                    </span>
+                    <h3 style={{ fontSize: 21 }}>
+                      এই পাঠের শিক্ষকের লেকচার ({toBn(communityVideos.length)}টি পর্ব)
+                    </h3>
+                  </div>
+
+                  {communityVideos.length > 1 && (
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+                      {communityVideos.map((cv, idx) => (
+                        <button
+                          key={cv.id}
+                          type="button"
+                          className={`btn btn-sm ${selectedLectureIdx === idx ? "btn-primary" : "btn-secondary"}`}
+                          onClick={() => setSelectedLectureIdx(idx)}
+                        >
+                          পর্ব {toBn(cv.episode_number ?? idx + 1)}
+                        </button>
+                      ))}
                     </div>
-                  ))}
+                  )}
                 </div>
+
+                <ProtectedYouTubePlayer video={communityVideos[selectedLectureIdx] ?? communityVideos[0]} />
               </div>
             )}
 
-            {/* Generate & Submit Community Video Box */}
-            <CommunityVideoPromptModal
+            {/* Teacher Lecture Upload / YouTube Series CTA */}
+            <TeacherLectureModal
               lessonId={lesson.id}
               lessonTitle={lesson.title_bn}
               bookTitle={lesson.book_title_bn ?? ""}

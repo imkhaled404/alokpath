@@ -406,6 +406,96 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === "update_youtube_channel") {
+      const channelName = sanitizeText(body.channelName || "আলোকপাঠ অফিসিয়াল চ্যানেল", 100);
+      const clientId = sanitizeText(body.clientId, 200);
+      const privacyStatus = body.privacyStatus === "private" ? "private" : "unlisted";
+      const clientSecret = String(body.clientSecret ?? "").trim();
+      const refreshToken = String(body.refreshToken ?? "").trim();
+
+      const pairs: [string, string][] = [
+        ["youtube_channel_name", channelName],
+        ["youtube_client_id", clientId],
+        ["youtube_privacy_status", privacyStatus],
+      ];
+      if (clientSecret) {
+        pairs.push(["youtube_client_secret_enc", encryptSecret(clientSecret)]);
+        pairs.push(["youtube_secret_configured", "true"]);
+      }
+      if (refreshToken) {
+        pairs.push(["youtube_refresh_token_enc", encryptSecret(refreshToken)]);
+        pairs.push(["youtube_token_configured", "true"]);
+      }
+
+      for (const [k, v] of pairs) {
+        await query(
+          `INSERT INTO platform_settings (key, value, updated_at)
+           VALUES ($1, $2, NOW())
+           ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
+          [k, v]
+        );
+      }
+
+      await logSecurityEvent({
+        eventType: "ADMIN_YOUTUBE_CHANNEL_UPDATED",
+        severity: "warning",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `সাইটের YouTube চ্যানেল সেটিংস ('${channelName}', প্রাইভেসি: ${privacyStatus}) আপডেট করা হয়েছে।`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "create_teacher_lecture") {
+      const lessonId = body.lessonId ? Number(body.lessonId) : null;
+      const authorName = sanitizeText(body.authorName, 80);
+      const authorRole = sanitizeText(body.authorRole || "সহকারী শিক্ষক", 50);
+      const teacherInstitution = sanitizeText(body.teacherInstitution, 120) || null;
+      const authorDistrict = sanitizeText(body.authorDistrict || "ঢাকা", 50);
+      const seriesNameBn = sanitizeText(body.seriesNameBn, 150) || "শিক্ষকের লেকচার সিরিজ";
+      const episodeNumber = Math.max(1, Math.min(500, Number(body.episodeNumber ?? 1)));
+      const titleBn = sanitizeText(body.titleBn, 160);
+      const videoUrl = sanitizeText(body.videoUrl, 300);
+      const durationLabel = sanitizeText(body.durationLabel || "১৫:০০", 15);
+      const scriptSummaryBn = sanitizeText(body.scriptSummaryBn, 500) || `${seriesNameBn} — পর্ব ${episodeNumber}`;
+
+      if (!authorName || titleBn.length < 3 || !videoUrl.startsWith("https://")) {
+        return NextResponse.json(
+          { error: "শিক্ষকের নাম, শিরোনাম ও সঠিক HTTPS YouTube লিংক দিন।" },
+          { status: 400 }
+        );
+      }
+
+      await query(
+        `INSERT INTO community_videos
+          (lesson_id, author_name, author_district, author_role, teacher_institution, series_name_bn, episode_number, video_source, title_bn, video_url, script_summary_bn, duration_label, tool_used, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'youtube', $8, $9, $10, $11, 'YouTube লেকচার (অ্যাডমিন)', 'approved')`,
+        [
+          lessonId,
+          authorName,
+          authorDistrict,
+          authorRole,
+          teacherInstitution,
+          seriesNameBn,
+          episodeNumber,
+          titleBn,
+          videoUrl,
+          scriptSummaryBn,
+          durationLabel,
+        ]
+      );
+
+      await logSecurityEvent({
+        eventType: "ADMIN_LECTURE_PUBLISHED",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `অ্যাডমিন সরাসরি শিক্ষকের লেকচার প্রকাশ করেছেন: '${titleBn}' (${seriesNameBn}, পর্ব ${episodeNumber})।`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ error: "অজানা অ্যাকশন।" }, { status: 400 });
   } catch (err) {
     console.error("Admin moderate error:", err);

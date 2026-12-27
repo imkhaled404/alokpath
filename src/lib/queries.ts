@@ -194,6 +194,7 @@ export async function getLessonBySlug(slug: string): Promise<Lesson | null> {
 export async function getCommunityVideos(options?: {
   status?: "approved" | "pending" | "rejected" | "all";
   lessonId?: number;
+  maskUrl?: boolean;
 }): Promise<CommunityVideo[]> {
   const clauses: string[] = [];
   const params: unknown[] = [];
@@ -206,9 +207,10 @@ export async function getCommunityVideos(options?: {
     clauses.push(`cv.lesson_id = $${params.length}`);
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-  return query<CommunityVideo>(
+  const rows = await query<CommunityVideo>(
     `SELECT cv.*,
       l.title_bn AS lesson_title_bn,
+      l.slug AS lesson_slug,
       b.title_bn AS book_title_bn,
       g.name_bn AS grade_name_bn
      FROM community_videos cv
@@ -217,9 +219,13 @@ export async function getCommunityVideos(options?: {
      LEFT JOIN books b ON b.id = c.book_id
      LEFT JOIN grades g ON g.id = b.grade_id
      ${where}
-     ORDER BY cv.created_at DESC`,
+     ORDER BY cv.episode_number ASC, cv.created_at DESC`,
     params
   );
+  if (options?.maskUrl) {
+    return rows.map((r) => ({ ...r, video_url: "" }));
+  }
+  return rows;
 }
 
 export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {

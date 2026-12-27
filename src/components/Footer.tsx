@@ -50,7 +50,7 @@ export default function Footer() {
           <div>
             <h4>প্ল্যাটফর্ম ও অ্যাকাউন্ট</h4>
             <ul>
-              <li><Link href="/videos">বানানো ভিডিও গ্যালারি</Link></li>
+              <li><Link href="/videos">শিক্ষকদের লেকচার সিরিজ</Link></li>
               <li><Link href="/how-to-learn">কীভাবে শিখবে</Link></li>
               <li><Link href="/parents-teachers">অভিভাবক ও শিক্ষকদের জন্য</Link></li>
               <li><Link href="/pricing">প্রিপেইড প্ল্যান (৳৩০ থেকে)</Link></li>

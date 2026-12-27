@@ -114,6 +114,29 @@ export default function AdminPanelClient({
     )
   );
 
+  // Site YouTube Channel OAuth config (Unlisted Auto-Upload)
+  const [ytChannelName, setYtChannelName] = useState(
+    settings.youtube_channel_name || "আলোকপাঠ অফিসিয়াল লেকচার চ্যানেল"
+  );
+  const [ytClientId, setYtClientId] = useState(settings.youtube_client_id || "");
+  const [ytClientSecret, setYtClientSecret] = useState("");
+  const [ytRefreshToken, setYtRefreshToken] = useState("");
+  const [ytPrivacy, setYtPrivacy] = useState<"unlisted" | "private">(
+    settings.youtube_privacy_status === "private" ? "private" : "unlisted"
+  );
+  const [ytSecretSaved, setYtSecretSaved] = useState(settings.youtube_secret_configured === "true");
+  const [ytTokenSaved, setYtTokenSaved] = useState(settings.youtube_token_configured === "true");
+
+  // Direct Admin Publish Teacher Lecture state
+  const [lecLessonId, setLecLessonId] = useState<number>(lessons[0]?.id ?? 1);
+  const [lecAuthor, setLecAuthor] = useState("");
+  const [lecInst, setLecInst] = useState("");
+  const [lecSeries, setLecSeries] = useState("");
+  const [lecEp, setLecEp] = useState(1);
+  const [lecTitle, setLecTitle] = useState("");
+  const [lecUrl, setLecUrl] = useState("");
+  const [lecSummary, setLecSummary] = useState("");
+
   // New Book CMS state
   const [newBookGradeId, setNewBookGradeId] = useState<number>(grades[0]?.id ?? 1);
   const [newBookTitle, setNewBookTitle] = useState("");
@@ -916,104 +939,298 @@ export default function AdminPanelClient({
         </div>
       )}
 
-      {/* TAB: COMMUNITY VIDEO MODERATION */}
+      {/* TAB: TEACHER LECTURE SERIES & SITE YOUTUBE CHANNEL CONTROL */}
       {tab === "videos" && (
-        <div className="card card-pad">
-          <h2 style={{ fontSize: 21, marginBottom: 16 }}>জমাকৃত কমিউনিটি ভিডিও মডারেশন</h2>
-          <div style={{ overflowX: "auto" }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>শিরোনাম ও পাঠ</th>
-                  <th>নির্মাতা</th>
-                  <th>অবস্থা</th>
-                  <th>অ্যাকশন</th>
-                </tr>
-              </thead>
-              <tbody>
-                {videos.map((v) => (
-                  <tr key={v.id}>
-                    <td style={{ minWidth: 220 }}>
-                      <strong>{v.title_bn}</strong>
-                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                        {v.grade_name_bn ? `${v.grade_name_bn} · ${v.book_title_bn}` : "সাধারণ পাঠ"}
-                      </div>
-                      <div style={{ fontSize: 13, color: "var(--ink-secondary)", marginTop: 4 }}>
-                        {v.script_summary_bn}
-                      </div>
-                    </td>
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      <div>{v.author_name}</div>
-                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                        {v.author_district} · {v.tool_used}
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          v.status === "approved"
-                            ? "badge-green"
-                            : v.status === "pending"
-                            ? "badge-amber"
-                            : "badge-red"
-                        }`}
-                      >
-                        {v.status === "approved" ? "অনুমোদিত" : v.status === "pending" ? "অপেক্ষমাণ" : "বাতিল"}
-                      </span>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {v.status !== "approved" && (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            onClick={() =>
-                              callAdmin(
-                                { action: "moderate_video", videoId: v.id, status: "approved" },
-                                `vid-ok-${v.id}`,
-                                "ভিডিওটি অনুমোদিত হয়েছে এবং সবার জন্য প্রকাশিত হয়েছে!"
-                              )
-                            }
-                          >
-                            <Check size={14} /> অনুমোদন
-                          </button>
-                        )}
-                        {v.status !== "rejected" && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            onClick={() =>
-                              callAdmin(
-                                { action: "moderate_video", videoId: v.id, status: "rejected" },
-                                `vid-no-${v.id}`,
-                                "ভিডিওটি বাতিল করা হয়েছে।"
-                              )
-                            }
-                          >
-                            <X size={14} /> বাতিল
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          style={{ height: 34, color: "#9e271b" }}
-                          aria-label="মুছুন"
-                          onClick={() =>
-                            callAdmin(
-                              { action: "delete_video", videoId: v.id },
-                              `vid-del-${v.id}`,
-                              "ভিডিওটি মুছে ফেলা হয়েছে।"
-                            )
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
+        <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
+          <div className="grid-2-responsive" style={{ gap: 20 }}>
+            {/* Site YouTube Channel Auto-Upload Setup */}
+            <div className="card card-pad">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 10, flexWrap: "wrap" }}>
+                <h2 style={{ fontSize: 20 }}>সাইটের নিজস্ব YouTube চ্যানেল সংযোগ</h2>
+                <span className={`badge ${ytSecretSaved && ytTokenSaved ? "badge-green" : "badge-amber"}`}>
+                  {ytSecretSaved && ytTokenSaved ? "চ্যানেল কানেক্টেড (Unlisted)" : "সেটআপ বাকি"}
+                </span>
+              </div>
+              <p style={{ fontSize: 13.5, color: "var(--ink-secondary)", marginBottom: 14 }}>
+                শিক্ষকেরা ডিরেক্ট ভিডিও আপলোড করলে তা স্বয়ংক্রিয়ভাবে আপনার সাইটের YouTube চ্যানেলে <strong>Unlisted</strong> হয়ে আপলোড হবে (YouTube Data API v3) এবং কেবল আলোকপাঠের লগইন করা শিক্ষার্থীরাই দেখতে পারবে।
+              </p>
+
+              <div className="grid-2-responsive">
+                <div className="form-group">
+                  <label className="form-label">চ্যানেলের নাম</label>
+                  <input className="form-input" value={ytChannelName} onChange={(e) => setYtChannelName(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">ডিফল্ট প্রাইভেসি</label>
+                  <select className="form-select" value={ytPrivacy} onChange={(e) => setYtPrivacy(e.target.value as "unlisted" | "private")}>
+                    <option value="unlisted">Unlisted (বাইরের কেউ খুঁজে পাবে না + এম্বেড চলবে)</option>
+                    <option value="private">Private</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Google OAuth Client ID</label>
+                <input
+                  className="form-input"
+                  placeholder="xxxx.apps.googleusercontent.com"
+                  value={ytClientId}
+                  onChange={(e) => setYtClientId(e.target.value)}
+                />
+              </div>
+
+              <div className="grid-2-responsive">
+                <div className="form-group">
+                  <label className="form-label">
+                    OAuth Client Secret {ytSecretSaved && <span className="badge badge-green">সংরক্ষিত</span>}
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder={ytSecretSaved ? "•••••••• (AES-256)" : "Google Client Secret"}
+                    value={ytClientSecret}
+                    onChange={(e) => setYtClientSecret(e.target.value)}
+                  />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">
+                    YouTube Refresh Token {ytTokenSaved && <span className="badge badge-green">সংরক্ষিত</span>}
+                  </label>
+                  <input
+                    type="password"
+                    className="form-input"
+                    placeholder={ytTokenSaved ? "•••••••• (AES-256)" : "YouTube OAuth Refresh Token"}
+                    value={ytRefreshToken}
+                    onChange={(e) => setYtRefreshToken(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="save-youtube-channel-btn"
+                className="btn btn-primary btn-sm"
+                disabled={busyId === "save-yt"}
+                onClick={async () => {
+                  const ok = await callAdmin(
+                    {
+                      action: "update_youtube_channel",
+                      channelName: ytChannelName,
+                      clientId: ytClientId,
+                      clientSecret: ytClientSecret,
+                      refreshToken: ytRefreshToken,
+                      privacyStatus: ytPrivacy,
+                    },
+                    "save-yt",
+                    "সাইটের YouTube চ্যানেল সেটিংস AES-256 এনক্রিপ্ট করে সংরক্ষণ হয়েছে!"
+                  );
+                  if (ok) {
+                    if (ytClientSecret) {
+                      setYtSecretSaved(true);
+                      setYtClientSecret("");
+                    }
+                    if (ytRefreshToken) {
+                      setYtTokenSaved(true);
+                      setYtRefreshToken("");
+                    }
+                  }
+                }}
+              >
+                {busyId === "save-yt" ? "সংরক্ষণ হচ্ছে..." : "YouTube চ্যানেল সংরক্ষণ করুন"}
+              </button>
+            </div>
+
+            {/* Direct Publish Official Teacher Lecture Series */}
+            <form
+              className="card card-pad"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const ok = await callAdmin(
+                  {
+                    action: "create_teacher_lecture",
+                    lessonId: lecLessonId,
+                    authorName: lecAuthor,
+                    teacherInstitution: lecInst,
+                    seriesNameBn: lecSeries,
+                    episodeNumber: lecEp,
+                    titleBn: lecTitle,
+                    videoUrl: lecUrl,
+                    scriptSummaryBn: lecSummary,
+                  },
+                  "pub-lec",
+                  "শিক্ষকের লেকচার পর্বটি সরাসরি প্রকাশিত হয়েছে!"
+                );
+                if (ok) {
+                  setLecTitle("");
+                  setLecUrl("");
+                  setLecSummary("");
+                }
+              }}
+            >
+              <h2 style={{ fontSize: 20, marginBottom: 12, display: "flex", alignItems: "center", gap: 8 }}>
+                <PlusCircle size={19} color="#C85A24" />
+                <span>অ্যাডমিন থেকে শিক্ষকের লেকচার যুক্ত করুন</span>
+              </h2>
+
+              <div className="form-group">
+                <label className="form-label">সংশ্লিষ্ট পাঠ বাছাই</label>
+                <select className="form-select" value={lecLessonId} onChange={(e) => setLecLessonId(Number(e.target.value))}>
+                  {lessons.map((l) => (
+                    <option key={l.id} value={l.id}>
+                      {l.grade_name_bn} — {l.title_bn}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid-2-responsive">
+                <div className="form-group">
+                  <label className="form-label">শিক্ষকের নাম *</label>
+                  <input className="form-input" required placeholder="যেমন: নুসরাত জাহান" value={lecAuthor} onChange={(e) => setLecAuthor(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">প্রতিষ্ঠান</label>
+                  <input className="form-input" placeholder="স্কুল/কলেজের নাম" value={lecInst} onChange={(e) => setLecInst(e.target.value)} />
+                </div>
+              </div>
+
+              <div className="grid-2-responsive">
+                <div className="form-group">
+                  <label className="form-label">লেকচার সিরিজের নাম *</label>
+                  <input className="form-input" required placeholder="যেমন: চল তড়িৎ পূর্ণাঙ্গ সিরিজ" value={lecSeries} onChange={(e) => setLecSeries(e.target.value)} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">পর্ব নম্বর</label>
+                  <input type="number" min={1} className="form-input" value={lecEp} onChange={(e) => setLecEp(Number(e.target.value))} />
+                </div>
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">পর্বের শিরোনাম *</label>
+                <input className="form-input" required placeholder="পর্বের নাম..." value={lecTitle} onChange={(e) => setLecTitle(e.target.value)} />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">YouTube Unlisted/Public লিংক *</label>
+                <input className="form-input" required placeholder="https://www.youtube.com/watch?v=..." value={lecUrl} onChange={(e) => setLecUrl(e.target.value)} />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">সংক্ষিপ্ত বিবরণ</label>
+                <input className="form-input" placeholder="লেকচারের আলোচ্য বিষয়..." value={lecSummary} onChange={(e) => setLecSummary(e.target.value)} />
+              </div>
+
+              <button type="submit" className="btn btn-amber btn-sm" disabled={busyId === "pub-lec"}>
+                {busyId === "pub-lec" ? "প্রকাশ হচ্ছে..." : "লেকচার প্রকাশ করুন (অটো-অনুমোদিত)"}
+              </button>
+            </form>
+          </div>
+
+          <div className="card card-pad">
+            <h2 style={{ fontSize: 21, marginBottom: 16 }}>শিক্ষকদের জমাকৃত লেকচার সিরিজ মডারেশন</h2>
+            <div style={{ overflowX: "auto" }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>সিরিজ, পর্ব ও শিরোনাম</th>
+                    <th>শিক্ষক ও মাধ্যম</th>
+                    <th>অবস্থা</th>
+                    <th>অ্যাকশন</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  {videos.map((v) => (
+                    <tr key={v.id}>
+                      <td style={{ minWidth: 220 }}>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 4 }}>
+                          <span className="badge badge-amber">পর্ব {toBn(v.episode_number ?? 1)}</span>
+                          {v.series_name_bn && (
+                            <span style={{ fontSize: 12.5, fontWeight: 700, color: "var(--brand-emerald)" }}>
+                              {v.series_name_bn}
+                            </span>
+                          )}
+                        </div>
+                        <strong>{v.title_bn}</strong>
+                        <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                          {v.grade_name_bn ? `${v.grade_name_bn} · ${v.book_title_bn}` : "সাধারণ পাঠ"}
+                        </div>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div><strong>{v.author_name}</strong></div>
+                        <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                          {v.author_role}{v.teacher_institution ? ` · ${v.teacher_institution}` : ""}
+                        </div>
+                        <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>
+                          {v.author_district} · {v.tool_used}
+                        </div>
+                      </td>
+                      <td>
+                        <span
+                          className={`badge ${
+                            v.status === "approved"
+                              ? "badge-green"
+                              : v.status === "pending"
+                              ? "badge-amber"
+                              : "badge-red"
+                          }`}
+                        >
+                          {v.status === "approved" ? "অনুমোদিত" : v.status === "pending" ? "অপেক্ষমাণ" : "বাতিল"}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                          {v.status !== "approved" && (
+                            <button
+                              type="button"
+                              className="btn btn-primary btn-sm"
+                              onClick={() =>
+                                callAdmin(
+                                  { action: "moderate_video", videoId: v.id, status: "approved" },
+                                  `vid-ok-${v.id}`,
+                                  "লেকচার ভিডিওটি অনুমোদিত হয়েছে!"
+                                )
+                              }
+                            >
+                              <Check size={14} /> অনুমোদন
+                            </button>
+                          )}
+                          {v.status !== "rejected" && (
+                            <button
+                              type="button"
+                              className="btn btn-secondary btn-sm"
+                              onClick={() =>
+                                callAdmin(
+                                  { action: "moderate_video", videoId: v.id, status: "rejected" },
+                                  `vid-no-${v.id}`,
+                                  "লেকচার ভিডিওটি বাতিল করা হয়েছে।"
+                                )
+                              }
+                            >
+                              <X size={14} /> বাতিল
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            className="icon-btn"
+                            style={{ height: 34, color: "#9e271b" }}
+                            aria-label="মুছুন"
+                            onClick={() =>
+                              callAdmin(
+                                { action: "delete_video", videoId: v.id },
+                                `vid-del-${v.id}`,
+                                "ভিডিওটি মুছে ফেলা হয়েছে।"
+                              )
+                            }
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

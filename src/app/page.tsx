@@ -131,7 +131,7 @@ export default async function HomePage() {
                 </div>
                 <div className="stat-item">
                   <span className="stat-value">{toBn(stats.approvedVideos)}টি</span>
-                  <span className="stat-label">বানানো ভিডিও</span>
+                  <span className="stat-label">শিক্ষকের লেকচার</span>
                 </div>
               </div>
             </div>
@@ -203,7 +203,7 @@ export default async function HomePage() {
               </div>
               <h3>অধ্যায় পড়ো, দেখো, খেলো</h3>
               <p>
-                সূচিপত্র থেকে অধ্যায় বেছে নাও — বাংলা উপশিরোনামের ভিডিও-দৃশ্য দেখো, ৩ডি মডেল ঘোরাও, ল্যাবে পরীক্ষা করো ও কুইজ দাও।
+                সূচিপত্র থেকে অধ্যায় বেছে নাও — শিক্ষকের লেকচার সিরিজ ও দৃশ্য দেখো, ৩ডি মডেল ঘোরাও, ল্যাবে পরীক্ষা করো ও কুইজ দাও।
               </p>
             </div>
           </div>
@@ -268,7 +268,7 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Community Video Contributor Section */}
+      {/* Teacher Lecture Series Section (No AI — Real Teachers!) */}
       <section className="section" style={{ paddingTop: 12 }}>
         <div className="container">
           <div className="contributor-box">
@@ -282,24 +282,24 @@ export default async function HomePage() {
                   marginBottom: 10,
                 }}
               >
-                তুমিও হতে পারো কারো শিক্ষক
+                শিক্ষকদের ক্লাস লেকচার সিরিজ · আসল শিক্ষকের পাঠদান
               </span>
-              <h2>তোমার বানানো একটি ভিডিও, হাজারো শিক্ষার্থীর আলো</h2>
+              <h2>আপনার ক্লাস লেকচার, সারাদেশের শিক্ষার্থীর আলো</h2>
               <p>
-                দেশের কোনো এক গ্রামে, রাতের আলোয় একজন শিক্ষার্থী বই খুলে বসে আছে। একটা অধ্যায় কিছুতেই মাথায় ঢুকছে না, পাশে বুঝিয়ে দেওয়ার কেউ নেই। তোমার বানানো ছোট্ট একটা ভিডিও হয়তো সেই রাতে তার শিক্ষক হয়ে উঠবে।
+                কোনো কৃত্রিম এআই ভিডিও নয় — অভিজ্ঞ শিক্ষকেরা নিজেরাই প্রতিটি অধ্যায়ের ওপর ধারাবাহিক লেকচার সিরিজ রেকর্ড করে সরাসরি আপলোড করেন অথবা ইউটিউব লিংক যুক্ত করেন। এতে গ্রামের একজন শিক্ষার্থীও ঘরে বসে দেশের সেরা শিক্ষকদের ক্লাস করতে পারে।
               </p>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
                 <Link href="/videos" className="btn btn-amber">
                   <Video size={17} />
-                  <span>বানানো ভিডিওগুলো দেখো ({toBn(stats.approvedVideos)})</span>
+                  <span>লেকচার সিরিজ দেখো ({toBn(stats.approvedVideos)})</span>
                 </Link>
                 <Link
-                  href="/lessons/class7-sci-mosquito#community-video"
+                  href="/videos#submit-lecture"
                   className="btn btn-secondary"
                   style={{ background: "rgba(255,255,255,0.1)", color: "#fff", borderColor: "rgba(255,255,255,0.22)" }}
                 >
-                  কিভাবে ভিডিও বানাবো?
+                  শিক্ষক হিসেবে লেকচার যুক্ত করুন
                 </Link>
               </div>
             </div>
@@ -307,15 +307,15 @@ export default async function HomePage() {
             <div className="contrib-steps">
               <div className="contrib-step">
                 <span className="contrib-step-num">১</span>
-                <span>বইয়ের তাক থেকে যেকোনো শ্রেণির একটি পাঠ খোলো</span>
+                <span>যেকোনো শ্রেণির অধ্যায় বা পাঠের ওপর নিজের ক্লাস লেকচার রেকর্ড করুন</span>
               </div>
               <div className="contrib-step">
                 <span className="contrib-step-num">২</span>
-                <span>পাতার নিচে “ভিডিও জেনারেট করুন” চাপে তৈরি AI / Claude Code প্রম্পট কপি করো</span>
+                <span>লেকচার সিরিজ আকারে (পর্ব ১, ২, ৩...) সরাসরি আপলোড দিন অথবা ইউটিউব লিংক যুক্ত করুন</span>
               </div>
               <div className="contrib-step">
                 <span className="contrib-step-num">৩</span>
-                <span>ভিডিও বানিয়ে জমা দাও; শিক্ষক রিভিউ করে অনুমোদন দিলেই সারা দেশ দেখবে</span>
+                <span>অ্যাডমিন যাচাই করে অনুমোদন দিলেই সংশ্লিষ্ট অধ্যায়ের সাথে যুক্ত হয়ে সারাদেশের শিক্ষার্থীরা দেখবে</span>
               </div>
             </div>
           </div>

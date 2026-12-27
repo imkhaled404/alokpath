@@ -205,8 +205,13 @@ export interface CommunityVideo {
   id: number;
   lesson_id: number | null;
   lesson_title_bn?: string;
+  lesson_slug?: string;
   book_title_bn?: string;
   grade_name_bn?: string;
+  series_name_bn?: string | null;
+  episode_number?: number;
+  video_source?: "youtube" | "upload";
+  teacher_institution?: string | null;
   author_name: string;
   author_district: string;
   author_role: string;
