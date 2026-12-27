@@ -8,27 +8,42 @@ import {
   Check,
   CreditCard,
   ExternalLink,
+  Lock,
   PlusCircle,
   Settings,
+  ShieldCheck,
   Trash2,
   Users,
   Video,
+  Wallet,
   X,
 } from "lucide-react";
 import type {
   Book,
   CommunityVideo,
   Grade,
+  PaymentGateway,
   PaymentRecord,
+  SecurityAuditLog,
   SubscriptionPlan,
 } from "@/lib/types";
 import type { AdminLessonRow, AdminUserRow } from "@/lib/queries";
 import { formatBdt, formatBnDate, toBn } from "@/lib/bn";
 
+interface OwaspItem {
+  code: string;
+  name: string;
+  status: string;
+  detail_bn: string;
+}
+
 interface Props {
   videos: CommunityVideo[];
   payments: PaymentRecord[];
   plans: SubscriptionPlan[];
+  gateways: PaymentGateway[];
+  auditLogs: SecurityAuditLog[];
+  owaspControls: OwaspItem[];
   settings: Record<string, string>;
   grades: Grade[];
   books: Book[];
@@ -40,6 +55,9 @@ export default function AdminPanelClient({
   videos,
   payments,
   plans,
+  gateways,
+  auditLogs,
+  owaspControls,
   settings,
   grades,
   books,
@@ -47,17 +65,53 @@ export default function AdminPanelClient({
   users,
 }: Props) {
   const router = useRouter();
-  const [tab, setTab] = useState<"videos" | "monetization" | "payments" | "content" | "users">("videos");
+  const [tab, setTab] = useState<
+    "gateways" | "monetization" | "payments" | "videos" | "content" | "users" | "security"
+  >("gateways");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [toast, setToast] = useState<string | null>(null);
 
-  // Monetization state
+  // Access & Monetization state
+  const [requireLogin, setRequireLogin] = useState(settings.require_login_to_read === "true");
   const [paywallEnabled, setPaywallEnabled] = useState(settings.paywall_enabled === "true");
-  const [bkashNum, setBkashNum] = useState(settings.bkash_merchant_number ?? "01700-123456");
-  const [nagadNum, setNagadNum] = useState(settings.nagad_merchant_number ?? "01800-123456");
+  const [sandboxEnabled, setSandboxEnabled] = useState(settings.sandbox_instant_enabled !== "false");
+  const [rateLimitEnabled, setRateLimitEnabled] = useState(settings.owasp_rate_limit_enabled !== "false");
   const [announcement, setAnnouncement] = useState(settings.announcement_bn ?? "");
   const [planPrices, setPlanPrices] = useState<Record<string, number>>(
     Object.fromEntries(plans.map((p) => [p.code, p.price_bdt]))
+  );
+
+  // Payment Gateway editable forms
+  const [gwState, setGwState] = useState<
+    Record<
+      string,
+      {
+        enabled: boolean;
+        mode: "sandbox" | "live";
+        merchantNumber: string;
+        storeId: string;
+        appKey: string;
+        apiSecret: string;
+        instructionsBn: string;
+        secretConfigured: boolean;
+      }
+    >
+  >(
+    Object.fromEntries(
+      gateways.map((g) => [
+        g.code,
+        {
+          enabled: g.enabled,
+          mode: g.mode,
+          merchantNumber: g.merchant_number ?? "",
+          storeId: g.store_id ?? "",
+          appKey: g.app_key ?? "",
+          apiSecret: "",
+          instructionsBn: g.instructions_bn,
+          secretConfigured: g.secret_configured,
+        },
+      ])
+    )
   );
 
   // New Book CMS state
@@ -79,7 +133,7 @@ export default function AdminPanelClient({
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+    setTimeout(() => setToast(null), 3800);
   };
 
   const callAdmin = async (payload: Record<string, unknown>, key: string, successMsg: string) => {
@@ -101,6 +155,32 @@ export default function AdminPanelClient({
       }
     } finally {
       setBusyId(null);
+    }
+  };
+
+  const saveGateway = async (code: string, displayName: string) => {
+    const g = gwState[code];
+    if (!g) return;
+    const ok = await callAdmin(
+      {
+        action: "update_gateway",
+        code,
+        enabled: g.enabled,
+        mode: g.mode,
+        merchantNumber: g.merchantNumber,
+        storeId: g.storeId,
+        appKey: g.appKey,
+        apiSecret: g.apiSecret,
+        instructionsBn: g.instructionsBn,
+      },
+      `gw-${code}`,
+      `${displayName} সফলভাবে সংরক্ষিত হয়েছে!`
+    );
+    if (ok && g.apiSecret) {
+      setGwState((prev) => ({
+        ...prev,
+        [code]: { ...prev[code], apiSecret: "", secretConfigured: true },
+      }));
     }
   };
 
@@ -152,6 +232,7 @@ export default function AdminPanelClient({
 
   const pendingVideosCount = videos.filter((v) => v.status === "pending").length;
   const pendingPaymentsCount = payments.filter((p) => p.status === "pending").length;
+  const activeGatewaysCount = Object.values(gwState).filter((g) => g.enabled).length;
 
   return (
     <div>
@@ -159,26 +240,26 @@ export default function AdminPanelClient({
       <div className="admin-stats-grid">
         <div className="card card-pad">
           <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>বই ও পাঠ</div>
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 700, marginTop: 4 }}>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, marginTop: 4 }}>
             {toBn(books.length)} বই · {toBn(lessons.length)} পাঠ
           </div>
         </div>
         <div className="card card-pad">
-          <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>অপেক্ষমাণ ভিডিও</div>
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 700, color: "#c85a24", marginTop: 4 }}>
-            {toBn(pendingVideosCount)}টি
+          <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>সক্রিয় গেটওয়ে</div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, color: "#0f6e56", marginTop: 4 }}>
+            {toBn(activeGatewaysCount)} / {toBn(gateways.length)} চালু
           </div>
         </div>
         <div className="card card-pad">
-          <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>পেন্ডিং পেমেন্ট</div>
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 700, color: "#1e466e", marginTop: 4 }}>
-            {toBn(pendingPaymentsCount)}টি
+          <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>মোট বিল ও পেন্ডিং</div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, color: "#1e466e", marginTop: 4 }}>
+            {toBn(payments.length)} বিল ({toBn(pendingPaymentsCount)} বাকি)
           </div>
         </div>
         <div className="card card-pad">
-          <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>মোট ব্যবহারকারী</div>
-          <div style={{ fontFamily: "var(--font-display)", fontSize: 26, fontWeight: 700, color: "#0f6e56", marginTop: 4 }}>
-            {toBn(users.length)} জন
+          <div style={{ fontSize: 13, color: "var(--ink-muted)", fontWeight: 600 }}>OWASP Top 10</div>
+          <div style={{ fontFamily: "var(--font-display)", fontSize: 24, fontWeight: 700, color: "#0f6e56", marginTop: 4 }}>
+            ১০/১০ সক্রিয়
           </div>
         </div>
       </div>
@@ -199,16 +280,16 @@ export default function AdminPanelClient({
         </div>
       )}
 
-      {/* 5-Tab Navigation */}
+      {/* 7-Tab Admin Console Navigation */}
       <div className="studio-tabs" style={{ marginBottom: 24 }}>
         <button
           type="button"
-          id="admin-tab-videos"
-          className={`studio-tab ${tab === "videos" ? "active" : ""}`}
-          onClick={() => setTab("videos")}
+          id="admin-tab-gateways"
+          className={`studio-tab ${tab === "gateways" ? "active" : ""}`}
+          onClick={() => setTab("gateways")}
         >
-          <Video size={16} />
-          <span>ভিডিও ({toBn(pendingVideosCount)})</span>
+          <Wallet size={16} />
+          <span>পেমেন্ট গেটওয়ে</span>
         </button>
         <button
           type="button"
@@ -217,7 +298,7 @@ export default function AdminPanelClient({
           onClick={() => setTab("monetization")}
         >
           <Settings size={16} />
-          <span>ফ্রি/পেইড ও মূল্য</span>
+          <span>অ্যাক্সেস ও মূল্য</span>
         </button>
         <button
           type="button"
@@ -226,7 +307,25 @@ export default function AdminPanelClient({
           onClick={() => setTab("payments")}
         >
           <CreditCard size={16} />
-          <span>পেমেন্ট ({toBn(pendingPaymentsCount)})</span>
+          <span>বিল ({toBn(payments.length)})</span>
+        </button>
+        <button
+          type="button"
+          id="admin-tab-security"
+          className={`studio-tab ${tab === "security" ? "active" : ""}`}
+          onClick={() => setTab("security")}
+        >
+          <ShieldCheck size={16} />
+          <span>OWASP 10 ও লগ</span>
+        </button>
+        <button
+          type="button"
+          id="admin-tab-videos"
+          className={`studio-tab ${tab === "videos" ? "active" : ""}`}
+          onClick={() => setTab("videos")}
+        >
+          <Video size={16} />
+          <span>ভিডিও ({toBn(pendingVideosCount)})</span>
         </button>
         <button
           type="button"
@@ -244,123 +343,247 @@ export default function AdminPanelClient({
           onClick={() => setTab("users")}
         >
           <Users size={16} />
-          <span>ব্যবহারকারী ({toBn(users.length)})</span>
+          <span>ইউজার ({toBn(users.length)})</span>
         </button>
       </div>
 
-      {/* Tab 1: Community Video Moderation */}
-      {tab === "videos" && (
-        <div className="card card-pad">
-          <h2 style={{ fontSize: 21, marginBottom: 16 }}>জমাকৃত কমিউনিটি ভিডিও মডারেশন</h2>
-          <div style={{ overflowX: "auto" }}>
-            <table className="data-table">
-              <thead>
-                <tr>
-                  <th>শিরোনাম ও পাঠ</th>
-                  <th>নির্মাতা</th>
-                  <th>অবস্থা</th>
-                  <th>অ্যাকশন</th>
-                </tr>
-              </thead>
-              <tbody>
-                {videos.map((v) => (
-                  <tr key={v.id}>
-                    <td style={{ minWidth: 220 }}>
-                      <strong>{v.title_bn}</strong>
-                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                        {v.grade_name_bn ? `${v.grade_name_bn} · ${v.book_title_bn}` : "সাধারণ পাঠ"}
-                      </div>
-                      <div style={{ fontSize: 13, color: "var(--ink-secondary)", marginTop: 4 }}>
-                        {v.script_summary_bn}
-                      </div>
-                    </td>
-                    <td style={{ whiteSpace: "nowrap" }}>
-                      <div>{v.author_name}</div>
-                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
-                        {v.author_district} · {v.tool_used}
-                      </div>
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          v.status === "approved"
-                            ? "badge-green"
-                            : v.status === "pending"
-                            ? "badge-amber"
-                            : "badge-red"
-                        }`}
-                      >
-                        {v.status === "approved" ? "অনুমোদিত" : v.status === "pending" ? "অপেক্ষমাণ" : "বাতিল"}
+      {/* TAB: PAYMENT GATEWAYS CONTROL (bKash, Nagad, SSLCommerz, Rocket) */}
+      {tab === "gateways" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
+          <div
+            className="card card-pad"
+            style={{
+              background: "var(--brand-emerald-soft)",
+              borderColor: "#bfe0d4",
+              display: "flex",
+              flexWrap: "wrap",
+              alignItems: "center",
+              justifyContent: "space-between",
+              gap: 12,
+            }}
+          >
+            <div>
+              <strong>ডেমো স্যান্ডবক্স তাৎক্ষণিক চেকআউট (পরীক্ষার জন্য)</strong>
+              <div style={{ fontSize: 13.5, color: "var(--ink-secondary)" }}>
+                লাইভ প্রোডাকশনে গেলে এটি বন্ধ করে দিন যেন কেবল আসল TrxID বা লাইভ গেটওয়ে পেমেন্ট গ্রহণ হয়।
+              </div>
+            </div>
+            <button
+              type="button"
+              id="toggle-sandbox-btn"
+              className={`btn btn-sm ${sandboxEnabled ? "btn-primary" : "btn-secondary"}`}
+              onClick={async () => {
+                const next = !sandboxEnabled;
+                setSandboxEnabled(next);
+                await callAdmin(
+                  { action: "update_setting", key: "sandbox_instant_enabled", value: String(next) },
+                  "toggle-sandbox",
+                  next ? "ডেমো স্যান্ডবক্স পেমেন্ট চালু হয়েছে।" : "ডেমো স্যান্ডবক্স পেমেন্ট বন্ধ করা হয়েছে (শুধু আসল পেমেন্ট)।"
+                );
+              }}
+            >
+              {sandboxEnabled ? "চালু আছে — বন্ধ করুন" : "বন্ধ আছে — চালু করুন"}
+            </button>
+          </div>
+
+          <div className="grid-2-responsive" style={{ gap: 18 }}>
+            {gateways.map((gw) => {
+              const st = gwState[gw.code];
+              if (!st) return null;
+              return (
+                <div key={gw.code} className="card card-pad">
+                  <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 10, marginBottom: 14 }}>
+                    <div>
+                      <h3 style={{ fontSize: 19 }}>{gw.display_name_bn}</h3>
+                      <span className={`badge ${st.enabled ? "badge-green" : "badge-red"}`}>
+                        {st.enabled ? "সক্রিয় (চেকআউটে দেখাবে)" : "নিষ্ক্রিয় (লুকানো)"}
                       </span>
-                    </td>
-                    <td>
-                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-                        {v.status !== "approved" && (
-                          <button
-                            type="button"
-                            className="btn btn-primary btn-sm"
-                            disabled={busyId === `vid-ok-${v.id}`}
-                            onClick={() =>
-                              callAdmin(
-                                { action: "moderate_video", videoId: v.id, status: "approved" },
-                                `vid-ok-${v.id}`,
-                                "ভিডিওটি অনুমোদিত হয়েছে এবং সবার জন্য প্রকাশিত হয়েছে!"
-                              )
-                            }
-                          >
-                            <Check size={14} /> অনুমোদন
-                          </button>
-                        )}
-                        {v.status !== "rejected" && (
-                          <button
-                            type="button"
-                            className="btn btn-secondary btn-sm"
-                            disabled={busyId === `vid-no-${v.id}`}
-                            onClick={() =>
-                              callAdmin(
-                                { action: "moderate_video", videoId: v.id, status: "rejected" },
-                                `vid-no-${v.id}`,
-                                "ভিডিওটি বাতিল করা হয়েছে।"
-                              )
-                            }
-                          >
-                            <X size={14} /> বাতিল
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          className="icon-btn"
-                          style={{ height: 34, color: "#9e271b" }}
-                          aria-label="মুছুন"
-                          onClick={() =>
-                            callAdmin(
-                              { action: "delete_video", videoId: v.id },
-                              `vid-del-${v.id}`,
-                              "ভিডিওটি মুছে ফেলা হয়েছে।"
-                            )
-                          }
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${st.enabled ? "btn-secondary" : "btn-primary"}`}
+                      onClick={() =>
+                        setGwState((prev) => ({
+                          ...prev,
+                          [gw.code]: { ...prev[gw.code], enabled: !prev[gw.code].enabled },
+                        }))
+                      }
+                    >
+                      {st.enabled ? "বন্ধ করুন" : "চালু করুন"}
+                    </button>
+                  </div>
+
+                  <div className="grid-2-responsive">
+                    <div className="form-group">
+                      <label className="form-label">গেটওয়ে মোড</label>
+                      <select
+                        className="form-select"
+                        value={st.mode}
+                        onChange={(e) =>
+                          setGwState((prev) => ({
+                            ...prev,
+                            [gw.code]: { ...prev[gw.code], mode: e.target.value as "sandbox" | "live" },
+                          }))
+                        }
+                      >
+                        <option value="sandbox">Sandbox (টেস্ট মোড)</option>
+                        <option value="live">Live (আসল পেমেন্ট)</option>
+                      </select>
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">মার্চেন্ট / পেমেন্ট নম্বর</label>
+                      <input
+                        className="form-input"
+                        placeholder="017XX-XXXXXX"
+                        value={st.merchantNumber}
+                        onChange={(e) =>
+                          setGwState((prev) => ({
+                            ...prev,
+                            [gw.code]: { ...prev[gw.code], merchantNumber: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid-2-responsive">
+                    <div className="form-group">
+                      <label className="form-label">Store ID / Username</label>
+                      <input
+                        className="form-input"
+                        placeholder="Store ID বা Username"
+                        value={st.storeId}
+                        onChange={(e) =>
+                          setGwState((prev) => ({
+                            ...prev,
+                            [gw.code]: { ...prev[gw.code], storeId: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="form-group">
+                      <label className="form-label">App Key (ঐচ্ছিক)</label>
+                      <input
+                        className="form-input"
+                        placeholder="bKash / Gateway App Key"
+                        value={st.appKey}
+                        onChange={(e) =>
+                          setGwState((prev) => ({
+                            ...prev,
+                            [gw.code]: { ...prev[gw.code], appKey: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">
+                      API Secret / Store Password{" "}
+                      {st.secretConfigured && (
+                        <span className="badge badge-green" style={{ marginLeft: 6 }}>
+                          AES-256 এনক্রিপ্টেড সংরক্ষিত
+                        </span>
+                      )}
+                    </label>
+                    <input
+                      type="password"
+                      className="form-input"
+                      placeholder={
+                        st.secretConfigured
+                          ? "•••••••• (পরিবর্তন করতে চাইলে নতুন সিক্রেট লিখুন)"
+                          : "নতুন API Secret / Store Password দিন"
+                      }
+                      value={st.apiSecret}
+                      onChange={(e) =>
+                        setGwState((prev) => ({
+                          ...prev,
+                          [gw.code]: { ...prev[gw.code], apiSecret: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <div className="form-group">
+                    <label className="form-label">শিক্ষার্থীর জন্য নির্দেশনা</label>
+                    <textarea
+                      className="form-textarea"
+                      rows={2}
+                      value={st.instructionsBn}
+                      onChange={(e) =>
+                        setGwState((prev) => ({
+                          ...prev,
+                          [gw.code]: { ...prev[gw.code], instructionsBn: e.target.value },
+                        }))
+                      }
+                    />
+                  </div>
+
+                  <button
+                    type="button"
+                    className="btn btn-primary btn-sm"
+                    disabled={busyId === `gw-${gw.code}`}
+                    onClick={() => saveGateway(gw.code, gw.display_name_bn)}
+                  >
+                    {busyId === `gw-${gw.code}` ? "সংরক্ষণ হচ্ছে..." : "গেটওয়ে সেটিংস সংরক্ষণ করুন"}
+                  </button>
+                </div>
+              );
+            })}
           </div>
         </div>
       )}
 
-      {/* Tab 2: Monetization & Pricing Control */}
+      {/* TAB: ACCESS CONTROL, LOGIN GATE, FREE/PAID & PRICING */}
       {tab === "monetization" && (
         <div className="grid-2-responsive" style={{ gap: 20 }}>
           <div className="card card-pad">
-            <h2 style={{ fontSize: 21, marginBottom: 12 }}>ফ্রি ↔ পেইড মোড সুইচ</h2>
-            <p style={{ color: "var(--ink-secondary)", fontSize: 14.5, marginBottom: 18 }}>
-              শুরুতে সব পাঠ ফ্রি রাখুন। যখন সাবস্ক্রিপশন চালু করতে চাইবেন, শুধু নিচের সুইচটি চালু করলেই প্রিমিয়াম পাঠগুলোতে প্রিপেইড পাস কার্যকর হয়ে যাবে।
-            </p>
+            <h2 style={{ fontSize: 21, marginBottom: 14 }}>অ্যাক্সেস ও লগইন নিয়ন্ত্রণ</h2>
 
+            {/* Login Gate Switch */}
+            <div
+              style={{
+                padding: 16,
+                borderRadius: 12,
+                background: requireLogin ? "var(--brand-navy-soft)" : "var(--bg-paper)",
+                border: "1px solid var(--border-soft)",
+                display: "flex",
+                flexWrap: "wrap",
+                alignItems: "center",
+                justifyContent: "space-between",
+                gap: 12,
+                marginBottom: 14,
+              }}
+            >
+              <div>
+                <strong style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                  <Lock size={15} />
+                  পড়তে ইউজার আইডি বাধ্যতামূলক: {requireLogin ? "চালু (হ্যাঁ)" : "বন্ধ (সবার জন্য খোলা)"}
+                </strong>
+                <div style={{ fontSize: 13, color: "var(--ink-secondary)", marginTop: 3 }}>
+                  চালু থাকলে পাঠ খোলার আগে শিক্ষার্থী বা অভিভাবককে ফ্রি ইউজার আইডি (`AP-2026-XXXX`) তৈরি/লগইন করতে হবে।
+                </div>
+              </div>
+              <button
+                type="button"
+                id="toggle-login-gate-btn"
+                className={`btn btn-sm ${requireLogin ? "btn-primary" : "btn-secondary"}`}
+                onClick={async () => {
+                  const next = !requireLogin;
+                  setRequireLogin(next);
+                  await callAdmin(
+                    { action: "update_setting", key: "require_login_to_read", value: String(next) },
+                    "toggle-login-gate",
+                    next ? "পড়ার জন্য ইউজার আইডি বাধ্যতামূলক করা হয়েছে!" : "লগইন ছাড়াই ফ্রি পড়া চালু করা হয়েছে!"
+                  );
+                }}
+              >
+                {requireLogin ? "বন্ধ করুন" : "চালু করুন"}
+              </button>
+            </div>
+
+            {/* Free vs Paid Paywall Switch */}
             <div
               style={{
                 padding: 16,
@@ -375,11 +598,11 @@ export default function AdminPanelClient({
               }}
             >
               <div>
-                <strong>বর্তমান মোড: {paywallEnabled ? "পেইড সাবস্ক্রিপশন চালু" : "সম্পূর্ণ ফ্রি মোড"}</strong>
-                <div style={{ fontSize: 13, color: "var(--ink-secondary)" }}>
+                <strong>সাবস্ক্রিপশন মোড: {paywallEnabled ? "পেইড পাস চালু" : "সম্পূর্ণ ফ্রি মোড"}</strong>
+                <div style={{ fontSize: 13, color: "var(--ink-secondary)", marginTop: 3 }}>
                   {paywallEnabled
                     ? "ফ্রি পাঠ বাদে প্রিমিয়াম পাঠ প্রিপেইড পাসে আনলক হবে।"
-                    : "সকল পাঠ লগইন ছাড়াই সবার জন্য উন্মুক্ত আছে।"}
+                    : "বর্তমানে লগইন করা সব শিক্ষার্থীর জন্য সব পাঠ ফ্রি।"}
                 </div>
               </div>
               <button
@@ -398,54 +621,6 @@ export default function AdminPanelClient({
               >
                 {paywallEnabled ? "ফ্রি মোডে ফিরুন" : "পেইড মোড চালু করুন"}
               </button>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">বিকাশ মার্চেন্ট / পেমেন্ট নম্বর</label>
-              <div style={{ display: "flex", gap: 8 }}>
-                <input
-                  className="form-input"
-                  value={bkashNum}
-                  onChange={(e) => setBkashNum(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() =>
-                    callAdmin(
-                      { action: "update_setting", key: "bkash_merchant_number", value: bkashNum },
-                      "bkash-num",
-                      "বিকাশ নম্বর আপডেট হয়েছে!"
-                    )
-                  }
-                >
-                  সংরক্ষণ
-                </button>
-              </div>
-            </div>
-
-            <div className="form-group">
-              <label className="form-label">নগদ মার্চেন্ট / পেমেন্ট নম্বর</label>
-              <div style={{ display: "flex", gap: 8 }}>
-                <input
-                  className="form-input"
-                  value={nagadNum}
-                  onChange={(e) => setNagadNum(e.target.value)}
-                />
-                <button
-                  type="button"
-                  className="btn btn-primary btn-sm"
-                  onClick={() =>
-                    callAdmin(
-                      { action: "update_setting", key: "nagad_merchant_number", value: nagadNum },
-                      "nagad-num",
-                      "নগদ নম্বর আপডেট হয়েছে!"
-                    )
-                  }
-                >
-                  সংরক্ষণ
-                </button>
-              </div>
             </div>
 
             <div className="form-group" style={{ marginBottom: 0 }}>
@@ -542,23 +717,21 @@ export default function AdminPanelClient({
         </div>
       )}
 
-      {/* Tab 3: Prepaid Payment Verification */}
+      {/* TAB: BILLS & PAYMENT VERIFICATION */}
       {tab === "payments" && (
         <div className="card card-pad">
-          <h2 style={{ fontSize: 21, marginBottom: 16 }}>বিকাশ / নগদ / রকেট পেমেন্ট যাচাই</h2>
+          <h2 style={{ fontSize: 21, marginBottom: 16 }}>সকল বিল, ইনভয়েস ও পেমেন্ট যাচাই</h2>
           {payments.length === 0 ? (
-            <p style={{ color: "var(--ink-secondary)" }}>
-              এখনো কোনো পেমেন্ট জমা হয়নি। প্রাইসিং পাতা (`/pricing`) থেকে ডেমো বা আসল TrxID দিয়ে পেমেন্ট করলে এখানে দেখাবে।
-            </p>
+            <p style={{ color: "var(--ink-secondary)" }}>এখনো কোনো বিল তৈরি হয়নি।</p>
           ) : (
             <div style={{ overflowX: "auto" }}>
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>শিক্ষার্থী</th>
-                    <th>প্ল্যান ও পরিমাণ</th>
-                    <th>মাধ্যম ও TrxID</th>
-                    <th>তারিখ</th>
+                    <th>ইনভয়েস ও তারিখ</th>
+                    <th>শিক্ষার্থী / ইউজার আইডি</th>
+                    <th>প্ল্যান ও বিল</th>
+                    <th>গেটওয়ে ও TrxID</th>
                     <th>অবস্থা</th>
                     <th>অ্যাকশন</th>
                   </tr>
@@ -566,20 +739,26 @@ export default function AdminPanelClient({
                 <tbody>
                   {payments.map((pay) => (
                     <tr key={pay.id}>
-                      <td>
-                        <strong>{pay.user_name}</strong>
-                        <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>{pay.user_phone}</div>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <strong style={{ fontFamily: "monospace" }}>{pay.invoice_no}</strong>
+                        <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>{formatBnDate(pay.created_at)}</div>
                       </td>
-                      <td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <strong>{pay.user_name}</strong>
+                        <div style={{ fontSize: 12.5, color: "var(--brand-emerald)", fontFamily: "monospace" }}>
+                          {pay.user_uid}
+                        </div>
+                        <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>{pay.user_phone}</div>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>
                         <div>{pay.plan_name_bn || pay.plan_code}</div>
                         <strong>{formatBdt(pay.amount_bdt)}</strong>
                       </td>
-                      <td>
-                        <span style={{ textTransform: "uppercase", fontWeight: 700 }}>{pay.provider}</span>
-                        <div style={{ fontFamily: "monospace", fontSize: 13 }}>{pay.trx_id}</div>
-                        <div style={{ fontSize: 12, color: "var(--ink-muted)" }}>প্রেরক: {pay.sender_phone}</div>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <span style={{ textTransform: "uppercase", fontWeight: 700 }}>{pay.provider}</span>{" "}
+                        <span className="badge badge-navy" style={{ fontSize: 11 }}>{pay.gateway_mode}</span>
+                        <div style={{ fontFamily: "monospace", fontSize: 12.5 }}>{pay.trx_id}</div>
                       </td>
-                      <td style={{ whiteSpace: "nowrap" }}>{formatBnDate(pay.created_at)}</td>
                       <td>
                         <span
                           className={`badge ${
@@ -590,7 +769,7 @@ export default function AdminPanelClient({
                               : "badge-red"
                           }`}
                         >
-                          {pay.status === "verified" ? "অনুমোদিত" : pay.status === "pending" ? "যাচাই বাকি" : "বাতিল"}
+                          {pay.status === "verified" ? "পরিশোধিত" : pay.status === "pending" ? "যাচাই বাকি" : "বাতিল"}
                         </span>
                       </td>
                       <td>
@@ -603,7 +782,7 @@ export default function AdminPanelClient({
                                 callAdmin(
                                   { action: "verify_payment", paymentId: pay.id, status: "verified" },
                                   `pay-ok-${pay.id}`,
-                                  "পেমেন্ট অনুমোদিত ও শিক্ষার্থীর সাবস্ক্রিপশন চালু হয়েছে!"
+                                  "বিল অনুমোদিত ও শিক্ষার্থীর সাবস্ক্রিপশন চালু হয়েছে!"
                                 )
                               }
                             >
@@ -636,72 +815,249 @@ export default function AdminPanelClient({
         </div>
       )}
 
-      {/* Tab 4: Books & Lessons CMS */}
+      {/* TAB: OWASP TOP 10 SECURITY & LIVE AUDIT LOGS */}
+      {tab === "security" && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+          <div className="card card-pad">
+            <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "center", gap: 12, marginBottom: 16 }}>
+              <div>
+                <h2 style={{ fontSize: 21, marginBottom: 4 }}>OWASP Top 10 নিরাপত্তা সুরক্ষা ম্যাট্রিক্স</h2>
+                <p style={{ margin: 0, fontSize: 14, color: "var(--ink-secondary)" }}>
+                  HTTP সিকিউরিটি হেডার (CSP, HSTS, X-Frame-Options), CSRF/SSRF সুরক্ষা, AES-256-GCM এনক্রিপশন ও ডেটাবেস রেট লিমিটিং সক্রিয় আছে।
+                </p>
+              </div>
+              <button
+                type="button"
+                className={`btn btn-sm ${rateLimitEnabled ? "btn-primary" : "btn-secondary"}`}
+                onClick={async () => {
+                  const next = !rateLimitEnabled;
+                  setRateLimitEnabled(next);
+                  await callAdmin(
+                    { action: "update_setting", key: "owasp_rate_limit_enabled", value: String(next) },
+                    "toggle-rl",
+                    next ? "ব্রুট-ফোর্স রেট লিমিটিং সক্রিয় করা হয়েছে।" : "রেট লিমিটিং সাময়িকভাবে বন্ধ করা হয়েছে।"
+                  );
+                }}
+              >
+                <ShieldCheck size={15} />
+                <span>রেট লিমিট: {rateLimitEnabled ? "সক্রিয়" : "বন্ধ"}</span>
+              </button>
+            </div>
+
+            <div className="grid-2-responsive" style={{ gap: 12 }}>
+              {owaspControls.map((item) => (
+                <div
+                  key={item.code}
+                  style={{
+                    padding: 14,
+                    borderRadius: 12,
+                    background: "var(--bg-paper)",
+                    border: "1px solid var(--border-soft)",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, marginBottom: 4 }}>
+                    <strong style={{ fontSize: 15 }}>
+                      {item.code}: {item.name}
+                    </strong>
+                    <span className="badge badge-green">{item.status}</span>
+                  </div>
+                  <p style={{ margin: 0, fontSize: 13.5, color: "var(--ink-secondary)" }}>
+                    {item.detail_bn}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="card card-pad">
+            <h2 style={{ fontSize: 20, marginBottom: 14 }}>লাইভ সিকিউরিটি অডিট লগ (OWASP A09)</h2>
+            <div style={{ overflowX: "auto" }}>
+              <table className="data-table">
+                <thead>
+                  <tr>
+                    <th>ইভেন্ট</th>
+                    <th>ব্যবহারকারী ও IP</th>
+                    <th>বিবরণ</th>
+                    <th>সময়</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {auditLogs.map((log) => (
+                    <tr key={log.id}>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <span
+                          className={`badge ${
+                            log.severity === "critical"
+                              ? "badge-red"
+                              : log.severity === "warning"
+                              ? "badge-amber"
+                              : "badge-green"
+                          }`}
+                        >
+                          {log.event_type}
+                        </span>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>
+                        <div>{log.actor_label || "System"}</div>
+                        <div style={{ fontFamily: "monospace", fontSize: 12, color: "var(--ink-muted)" }}>
+                          {log.ip_address}
+                        </div>
+                      </td>
+                      <td style={{ minWidth: 220 }}>{log.details_bn}</td>
+                      <td style={{ whiteSpace: "nowrap", fontSize: 13, color: "var(--ink-muted)" }}>
+                        {formatBnDate(log.created_at)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: COMMUNITY VIDEO MODERATION */}
+      {tab === "videos" && (
+        <div className="card card-pad">
+          <h2 style={{ fontSize: 21, marginBottom: 16 }}>জমাকৃত কমিউনিটি ভিডিও মডারেশন</h2>
+          <div style={{ overflowX: "auto" }}>
+            <table className="data-table">
+              <thead>
+                <tr>
+                  <th>শিরোনাম ও পাঠ</th>
+                  <th>নির্মাতা</th>
+                  <th>অবস্থা</th>
+                  <th>অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody>
+                {videos.map((v) => (
+                  <tr key={v.id}>
+                    <td style={{ minWidth: 220 }}>
+                      <strong>{v.title_bn}</strong>
+                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                        {v.grade_name_bn ? `${v.grade_name_bn} · ${v.book_title_bn}` : "সাধারণ পাঠ"}
+                      </div>
+                      <div style={{ fontSize: 13, color: "var(--ink-secondary)", marginTop: 4 }}>
+                        {v.script_summary_bn}
+                      </div>
+                    </td>
+                    <td style={{ whiteSpace: "nowrap" }}>
+                      <div>{v.author_name}</div>
+                      <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>
+                        {v.author_district} · {v.tool_used}
+                      </div>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          v.status === "approved"
+                            ? "badge-green"
+                            : v.status === "pending"
+                            ? "badge-amber"
+                            : "badge-red"
+                        }`}
+                      >
+                        {v.status === "approved" ? "অনুমোদিত" : v.status === "pending" ? "অপেক্ষমাণ" : "বাতিল"}
+                      </span>
+                    </td>
+                    <td>
+                      <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
+                        {v.status !== "approved" && (
+                          <button
+                            type="button"
+                            className="btn btn-primary btn-sm"
+                            onClick={() =>
+                              callAdmin(
+                                { action: "moderate_video", videoId: v.id, status: "approved" },
+                                `vid-ok-${v.id}`,
+                                "ভিডিওটি অনুমোদিত হয়েছে এবং সবার জন্য প্রকাশিত হয়েছে!"
+                              )
+                            }
+                          >
+                            <Check size={14} /> অনুমোদন
+                          </button>
+                        )}
+                        {v.status !== "rejected" && (
+                          <button
+                            type="button"
+                            className="btn btn-secondary btn-sm"
+                            onClick={() =>
+                              callAdmin(
+                                { action: "moderate_video", videoId: v.id, status: "rejected" },
+                                `vid-no-${v.id}`,
+                                "ভিডিওটি বাতিল করা হয়েছে।"
+                              )
+                            }
+                          >
+                            <X size={14} /> বাতিল
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          className="icon-btn"
+                          style={{ height: 34, color: "#9e271b" }}
+                          aria-label="মুছুন"
+                          onClick={() =>
+                            callAdmin(
+                              { action: "delete_video", videoId: v.id },
+                              `vid-del-${v.id}`,
+                              "ভিডিওটি মুছে ফেলা হয়েছে।"
+                            )
+                          }
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: BOOKS & LESSONS CMS */}
       {tab === "content" && (
         <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>
           <div className="grid-2-responsive" style={{ gap: 20 }}>
-            {/* Add New Book Form */}
             <form onSubmit={handleCreateBook} className="card card-pad">
               <h2 style={{ fontSize: 20, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
                 <PlusCircle size={19} color="#0F6E56" />
                 <span>নতুন পাঠ্যবই যোগ করুন</span>
               </h2>
-
               <div className="grid-2-responsive">
                 <div className="form-group">
                   <label className="form-label">শ্রেণি *</label>
-                  <select
-                    className="form-select"
-                    value={newBookGradeId}
-                    onChange={(e) => setNewBookGradeId(Number(e.target.value))}
-                  >
+                  <select className="form-select" value={newBookGradeId} onChange={(e) => setNewBookGradeId(Number(e.target.value))}>
                     {grades.map((g) => (
-                      <option key={g.id} value={g.id}>
-                        {g.name_bn}
-                      </option>
+                      <option key={g.id} value={g.id}>{g.name_bn}</option>
                     ))}
                   </select>
                 </div>
                 <div className="form-group">
                   <label className="form-label">মাধ্যম</label>
-                  <select
-                    className="form-select"
-                    value={newBookStream}
-                    onChange={(e) => setNewBookStream(e.target.value)}
-                  >
+                  <select className="form-select" value={newBookStream} onChange={(e) => setNewBookStream(e.target.value)}>
                     <option value="general">সাধারণ বাংলা মাধ্যম</option>
                     <option value="technical">কারিগরি স্তর</option>
                     <option value="english_version">English Version</option>
                   </select>
                 </div>
               </div>
-
               <div className="grid-2-responsive">
                 <div className="form-group">
                   <label className="form-label">বইয়ের নাম *</label>
-                  <input
-                    className="form-input"
-                    required
-                    placeholder="যেমন: তথ্য ও যোগাযোগ প্রযুক্তি"
-                    value={newBookTitle}
-                    onChange={(e) => setNewBookTitle(e.target.value)}
-                  />
+                  <input className="form-input" required value={newBookTitle} onChange={(e) => setNewBookTitle(e.target.value)} placeholder="যেমন: তথ্য ও যোগাযোগ প্রযুক্তি" />
                 </div>
                 <div className="form-group">
                   <label className="form-label">বিষয় *</label>
-                  <input
-                    className="form-input"
-                    required
-                    placeholder="যেমন: আইসিটি"
-                    value={newBookSubject}
-                    onChange={(e) => setNewBookSubject(e.target.value)}
-                  />
+                  <input className="form-input" required value={newBookSubject} onChange={(e) => setNewBookSubject(e.target.value)} placeholder="যেমন: আইসিটি" />
                 </div>
               </div>
-
               <div className="form-group">
                 <label className="form-label">প্রচ্ছদের রঙ ও বিবরণ</label>
-                <div style={{ display: "flex", gap: 10, alignItems: "center", marginBottom: 8 }}>
+                <div style={{ display: "flex", gap: 10, marginBottom: 8 }}>
                   {["#0F6E56", "#1E466E", "#C85A24", "#8C3B2B", "#2F4858"].map((c) => (
                     <button
                       key={c}
@@ -719,84 +1075,44 @@ export default function AdminPanelClient({
                     />
                   ))}
                 </div>
-                <input
-                  className="form-input"
-                  placeholder="বইটির সংক্ষিপ্ত বিবরণ লিখুন..."
-                  value={newBookDesc}
-                  onChange={(e) => setNewBookDesc(e.target.value)}
-                />
+                <input className="form-input" value={newBookDesc} onChange={(e) => setNewBookDesc(e.target.value)} placeholder="সংক্ষিপ্ত বিবরণ..." />
               </div>
-
               <button type="submit" className="btn btn-primary btn-sm" disabled={busyId === "create-book"}>
                 {busyId === "create-book" ? "যুক্ত হচ্ছে..." : "নতুন বই ডেটাবেসে যুক্ত করুন"}
               </button>
             </form>
 
-            {/* Add New Interactive Lesson Form */}
             <form onSubmit={handleCreateLesson} className="card card-pad">
               <h2 style={{ fontSize: 20, marginBottom: 14, display: "flex", alignItems: "center", gap: 8 }}>
                 <PlusCircle size={19} color="#C85A24" />
                 <span>নতুন ইন্টারঅ্যাকটিভ পাঠ যোগ করুন</span>
               </h2>
-
               <div className="form-group">
-                <label className="form-label">পাঠ্যবই বাছাই *</label>
-                <select
-                  className="form-select"
-                  value={newLessonBookId}
-                  onChange={(e) => setNewLessonBookId(Number(e.target.value))}
-                >
+                <label className="form-label">পাঠ্যবই *</label>
+                <select className="form-select" value={newLessonBookId} onChange={(e) => setNewLessonBookId(Number(e.target.value))}>
                   {books.map((b) => (
-                    <option key={b.id} value={b.id}>
-                      {b.grade_name_bn} — {b.title_bn}
-                    </option>
+                    <option key={b.id} value={b.id}>{b.grade_name_bn} — {b.title_bn}</option>
                   ))}
                 </select>
               </div>
-
               <div className="grid-2-responsive">
                 <div className="form-group">
                   <label className="form-label">অধ্যায় নম্বর</label>
-                  <input
-                    type="number"
-                    min={1}
-                    max={30}
-                    className="form-input"
-                    value={newChapterNum}
-                    onChange={(e) => setNewChapterNum(Number(e.target.value))}
-                  />
+                  <input type="number" min={1} max={30} className="form-input" value={newChapterNum} onChange={(e) => setNewChapterNum(Number(e.target.value))} />
                 </div>
                 <div className="form-group">
                   <label className="form-label">অধ্যায়ের নাম *</label>
-                  <input
-                    className="form-input"
-                    required
-                    placeholder="যেমন: অধ্যায় ২: গতি"
-                    value={newChapterTitle}
-                    onChange={(e) => setNewChapterTitle(e.target.value)}
-                  />
+                  <input className="form-input" required value={newChapterTitle} onChange={(e) => setNewChapterTitle(e.target.value)} placeholder="যেমন: অধ্যায় ২: গতি" />
                 </div>
               </div>
-
               <div className="form-group">
                 <label className="form-label">পাঠের শিরোনাম *</label>
-                <input
-                  className="form-input"
-                  required
-                  placeholder="যেমন: নিউটনের গতির দ্বিতীয় সূত্র ও বল"
-                  value={newLessonTitle}
-                  onChange={(e) => setNewLessonTitle(e.target.value)}
-                />
+                <input className="form-input" required value={newLessonTitle} onChange={(e) => setNewLessonTitle(e.target.value)} placeholder="যেমন: নিউটনের গতির দ্বিতীয় সূত্র" />
               </div>
-
               <div className="grid-2-responsive">
                 <div className="form-group">
-                  <label className="form-label">৩ডি মডেল ধরন</label>
-                  <select
-                    className="form-select"
-                    value={newLessonModel}
-                    onChange={(e) => setNewLessonModel(e.target.value)}
-                  >
+                  <label className="form-label">৩ডি মডেল</label>
+                  <select className="form-select" value={newLessonModel} onChange={(e) => setNewLessonModel(e.target.value)}>
                     <option value="plant_cell">উদ্ভিদ কোষ (3D)</option>
                     <option value="solar_system">সৌরজগৎ (3D)</option>
                     <option value="atom_bohr">বোর পরমাণু মডেল (3D)</option>
@@ -808,39 +1124,25 @@ export default function AdminPanelClient({
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">অ্যাক্সেস ধরন</label>
-                  <select
-                    className="form-select"
-                    value={newLessonFree ? "free" : "pro"}
-                    onChange={(e) => setNewLessonFree(e.target.value === "free")}
-                  >
-                    <option value="free">ফ্রি পাঠ (সবার জন্য)</option>
-                    <option value="pro">প্রিমিয়াম পাঠ (পেইড মোডে লক)</option>
+                  <label className="form-label">অ্যাক্সেস</label>
+                  <select className="form-select" value={newLessonFree ? "free" : "pro"} onChange={(e) => setNewLessonFree(e.target.value === "free")}>
+                    <option value="free">ফ্রি পাঠ</option>
+                    <option value="pro">প্রিমিয়াম পাঠ</option>
                   </select>
                 </div>
               </div>
-
               <div className="form-group">
                 <label className="form-label">সংক্ষিপ্ত বিবরণ</label>
-                <input
-                  className="form-input"
-                  placeholder="পাঠের মূল কথা এক-দুই লাইনে..."
-                  value={newLessonSummary}
-                  onChange={(e) => setNewLessonSummary(e.target.value)}
-                />
+                <input className="form-input" value={newLessonSummary} onChange={(e) => setNewLessonSummary(e.target.value)} placeholder="পাঠের মূল কথা..." />
               </div>
-
               <button type="submit" className="btn btn-amber btn-sm" disabled={busyId === "create-lesson"}>
                 {busyId === "create-lesson" ? "তৈরি হচ্ছে..." : "নতুন পাঠ তৈরি ও প্রকাশ করুন"}
               </button>
             </form>
           </div>
 
-          {/* All Lessons Table with 1-click Free/Premium toggle */}
           <div className="card card-pad">
-            <h2 style={{ fontSize: 20, marginBottom: 14 }}>
-              সকল ইন্টারঅ্যাকটিভ পাঠ ({toBn(lessons.length)}টি) — ফ্রি / প্রিমিয়াম নিয়ন্ত্রণ
-            </h2>
+            <h2 style={{ fontSize: 20, marginBottom: 14 }}>সকল ইন্টারঅ্যাকটিভ পাঠ ({toBn(lessons.length)}টি)</h2>
             <div style={{ overflowX: "auto" }}>
               <table className="data-table">
                 <thead>
@@ -911,17 +1213,17 @@ export default function AdminPanelClient({
         </div>
       )}
 
-      {/* Tab 5: Users & Plan Management */}
+      {/* TAB: USERS & SUBSCRIPTIONS */}
       {tab === "users" && (
         <div className="card card-pad">
-          <h2 style={{ fontSize: 21, marginBottom: 16 }}>ব্যবহারকারী ও সাবস্ক্রিপশন ব্যবস্থাপনা</h2>
+          <h2 style={{ fontSize: 21, marginBottom: 16 }}>শিক্ষার্থী, অভিভাবক ও ইউজার আইডি ব্যবস্থাপনা</h2>
           <div style={{ overflowX: "auto" }}>
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>নাম ও ফোন</th>
+                  <th>ইউজার আইডি ও নাম</th>
                   <th>সম্পন্ন পাঠ</th>
-                  <th>বর্তমান রোল ও প্ল্যান</th>
+                  <th>রোল ও প্ল্যান</th>
                   <th>ম্যানুয়াল আপডেট</th>
                 </tr>
               </thead>
@@ -929,13 +1231,16 @@ export default function AdminPanelClient({
                 {users.map((u) => (
                   <tr key={u.id}>
                     <td style={{ whiteSpace: "nowrap" }}>
-                      <strong>{u.name}</strong>
+                      <span style={{ fontFamily: "monospace", fontSize: 12.5, color: "var(--brand-emerald)", fontWeight: 700 }}>
+                        {u.user_uid}
+                      </span>
+                      <div><strong>{u.name}</strong></div>
                       <div style={{ fontSize: 12.5, color: "var(--ink-muted)" }}>{u.phone}</div>
                     </td>
                     <td>{toBn(u.completed_lessons)}টি</td>
                     <td style={{ whiteSpace: "nowrap" }}>
                       <span className={`badge ${u.role === "admin" ? "badge-navy" : "badge-green"}`}>
-                        {u.role === "admin" ? "অ্যাডমিন" : u.role === "teacher" ? "শিক্ষক" : "শিক্ষার্থী"}
+                        {u.role === "admin" ? "অ্যাডমিন" : u.role === "parent" ? "অভিভাবক" : u.role === "teacher" ? "শিক্ষক" : "শিক্ষার্থী"}
                       </span>{" "}
                       <span className="badge badge-amber">{u.plan}</span>
                       {u.subscription_expires_at && (

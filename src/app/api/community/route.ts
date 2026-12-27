@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
-import { query, queryOne } from "@/lib/db";
+import { queryOne } from "@/lib/db";
 import { getCommunityVideos } from "@/lib/queries";
+import {
+  checkRateLimit,
+  getClientIp,
+  isSafeExternalUrl,
+  logSecurityEvent,
+  sanitizeText,
+  verifyCsrfOrigin,
+} from "@/lib/security";
 
 export async function GET() {
   const videos = await getCommunityVideos({ status: "approved" });
@@ -8,17 +16,30 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!verifyCsrfOrigin(request)) {
+    return NextResponse.json({ error: "অবৈধ অনুরোধ (CSRF ব্লক)।" }, { status: 403 });
+  }
+
   try {
+    const ip = getClientIp(request);
+    const rl = await checkRateLimit(`community:${ip}`, 10, 30, 15);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "অতিরিক্ত সাবমিশন হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।" },
+        { status: 429 }
+      );
+    }
+
     const body = await request.json();
     const lessonId = body.lessonId ? Number(body.lessonId) : null;
-    const authorName = String(body.authorName ?? "").trim();
-    const authorDistrict = String(body.authorDistrict ?? "ঢাকা").trim();
-    const authorRole = String(body.authorRole ?? "শিক্ষার্থী").trim();
-    const titleBn = String(body.titleBn ?? "").trim();
-    const videoUrl = String(body.videoUrl ?? "").trim();
-    const scriptSummaryBn = String(body.scriptSummaryBn ?? "").trim();
-    const durationLabel = String(body.durationLabel ?? "৩:৩০").trim();
-    const toolUsed = String(body.toolUsed ?? "Claude Code + Remotion").trim();
+    const authorName = sanitizeText(body.authorName, 80);
+    const authorDistrict = sanitizeText(body.authorDistrict || "ঢাকা", 50);
+    const authorRole = sanitizeText(body.authorRole || "শিক্ষার্থী", 40);
+    const titleBn = sanitizeText(body.titleBn, 150);
+    const rawVideoUrl = sanitizeText(body.videoUrl, 300);
+    const scriptSummaryBn = sanitizeText(body.scriptSummaryBn, 500);
+    const durationLabel = sanitizeText(body.durationLabel || "৩:৩০", 15);
+    const toolUsed = sanitizeText(body.toolUsed || "Claude Code + Remotion", 60);
 
     if (authorName.length < 2 || titleBn.length < 4 || scriptSummaryBn.length < 10) {
       return NextResponse.json(
@@ -27,10 +48,22 @@ export async function POST(request: Request) {
       );
     }
 
-    const safeUrl =
-      videoUrl.startsWith("http://") || videoUrl.startsWith("https://")
-        ? videoUrl
-        : "https://alokpath.bd/community-preview";
+    // OWASP A10: Block unsafe/private/non-HTTPS URLs
+    if (rawVideoUrl && !isSafeExternalUrl(rawVideoUrl)) {
+      await logSecurityEvent({
+        eventType: "SSRF_URL_BLOCKED",
+        severity: "warning",
+        actorLabel: authorName,
+        request,
+        detailsBn: `অনিরাপদ ভিডিও URL ব্লক করা হয়েছে: ${rawVideoUrl.slice(0, 80)}`,
+      });
+      return NextResponse.json(
+        { error: "শুধুমাত্র নিরাপদ পাবলিক HTTPS ভিডিও লিংক (যেমন YouTube / Drive) গ্রহণযোগ্য।" },
+        { status: 400 }
+      );
+    }
+
+    const safeUrl = rawVideoUrl || "https://alokpath.vercel.app/videos";
 
     const inserted = await queryOne<{ id: number }>(
       `INSERT INTO community_videos

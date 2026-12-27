@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ShieldAlert } from "lucide-react";
 import { getCurrentUser, getPlatformSettings } from "@/lib/auth";
+import { getPaymentGateways } from "@/lib/gateways";
 import {
   getAdminLessons,
   getAdminUsers,
@@ -9,15 +10,17 @@ import {
   getGradesWithCounts,
   getPlatformStats,
   getRecentPayments,
+  getSecurityAuditLogs,
   getSubscriptionPlans,
 } from "@/lib/queries";
+import { OWASP_TOP_10_CONTROLS } from "@/lib/security";
 import { toBn } from "@/lib/bn";
 import AdminPanelClient from "@/components/AdminPanelClient";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "অ্যাডমিন ও মডারেশন প্যানেল — আলোকপাঠ",
+  title: "অ্যাডমিন, পেমেন্ট গেটওয়ে ও OWASP সিকিউরিটি — আলোকপাঠ",
 };
 
 export default async function AdminPage() {
@@ -33,7 +36,7 @@ export default async function AdminPage() {
             </div>
             <h1 style={{ fontSize: 26, marginBottom: 10 }}>অ্যাডমিন অনুমোদন প্রয়োজন</h1>
             <p style={{ color: "var(--ink-secondary)", marginBottom: 22 }}>
-              কমিউনিটি ভিডিও মডারেশন, বই ও পাঠ CMS, পেমেন্ট ভেরিফিকেশন ও ফ্রি/পেইড মূল্য নিয়ন্ত্রণের জন্য অ্যাডমিন অ্যাকাউন্টে লগইন করুন। (লগইন পাতায় ‘অ্যাডমিন ডেমো’ বাটনে এক ক্লিকেই প্রবেশ করতে পারবেন।)
+              পেমেন্ট গেটওয়ে (bKash, Nagad, SSLCommerz, Rocket), লগইন গেট, বিল যাচাই ও OWASP সিকিউরিটি কন্ট্রোলের জন্য অ্যাডমিন অ্যাকাউন্টে লগইন করুন।
             </p>
             <Link href="/auth" className="btn btn-primary">
               অ্যাডমিন লগইনে যান
@@ -44,12 +47,14 @@ export default async function AdminPage() {
     );
   }
 
-  const [stats, videos, payments, plans, settings, grades, books, lessons, users] =
+  const [stats, videos, payments, plans, gateways, auditLogs, settings, grades, books, lessons, users] =
     await Promise.all([
       getPlatformStats(),
       getCommunityVideos({ status: "all" }),
       getRecentPayments(),
       getSubscriptionPlans(),
+      getPaymentGateways(false),
+      getSecurityAuditLogs(),
       getPlatformSettings(),
       getGradesWithCounts(),
       getBooks(),
@@ -61,12 +66,12 @@ export default async function AdminPage() {
     <section className="section" style={{ paddingTop: 32 }}>
       <div className="container">
         <div style={{ marginBottom: 22 }}>
-          <span className="section-eyebrow">অ্যাডমিন কন্ট্রোল ও সিএমএস</span>
+          <span className="section-eyebrow">অ্যাডমিন কন্ট্রোল · পেমেন্ট গেটওয়ে · OWASP Top 10</span>
           <h1 style={{ fontSize: "clamp(24px, 4vw, 32px)", marginBottom: 6 }}>
             আলোকপাঠ অ্যাডমিন প্যানেল
           </h1>
           <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: 15 }}>
-            স্বাগতম {user.name} · অনুমোদিত ভিডিও: {toBn(stats.approvedVideos)}টি · সক্রিয় ডেটাবেস: Neon PostgreSQL
+            স্বাগতম {user.name} ({user.user_uid}) · অনুমোদিত ভিডিও: {toBn(stats.approvedVideos)}টি · ডেটাবেস: Neon PostgreSQL
           </p>
         </div>
 
@@ -74,6 +79,9 @@ export default async function AdminPage() {
           videos={videos}
           payments={payments}
           plans={plans}
+          gateways={gateways}
+          auditLogs={auditLogs}
+          owaspControls={OWASP_TOP_10_CONTROLS}
           settings={settings}
           grades={grades}
           books={books}

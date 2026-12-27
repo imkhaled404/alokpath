@@ -54,7 +54,9 @@ export async function getCurrentUser(): Promise<UserSession | null> {
     if (!token) return null;
 
     const user = await queryOne<UserSession>(
-      `SELECT u.id, u.name, u.phone, u.email, u.role, u.grade_slug, u.plan, u.subscription_expires_at, u.created_at
+      `SELECT u.id, COALESCE(u.user_uid, 'AP-2026-' || LPAD((1000 + u.id)::text, 4, '0')) AS user_uid,
+              u.name, u.phone, u.email, u.role, u.grade_slug, u.guardian_name, u.institution_name,
+              u.plan, u.subscription_expires_at, u.created_at
        FROM sessions s
        JOIN users u ON u.id = s.user_id
        WHERE s.token = $1 AND s.expires_at > NOW()`,

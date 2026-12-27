@@ -230,12 +230,30 @@ export async function getSubscriptionPlans(): Promise<SubscriptionPlan[]> {
 
 export async function getRecentPayments(): Promise<PaymentRecord[]> {
   return query<PaymentRecord>(
-    `SELECT p.*, u.name AS user_name, u.phone AS user_phone, sp.name_bn AS plan_name_bn
+    `SELECT p.*, COALESCE(p.invoice_no, 'INV-2026-' || LPAD((1000 + p.id)::text, 4, '0')) AS invoice_no,
+      u.name AS user_name, u.phone AS user_phone,
+      COALESCE(u.user_uid, 'AP-2026-' || LPAD((1000 + u.id)::text, 4, '0')) AS user_uid,
+      sp.name_bn AS plan_name_bn
      FROM payments p
      JOIN users u ON u.id = p.user_id
      LEFT JOIN subscription_plans sp ON sp.code = p.plan_code
      ORDER BY p.created_at DESC
-     LIMIT 50`
+     LIMIT 60`
+  );
+}
+
+export async function getUserPayments(userId: number): Promise<PaymentRecord[]> {
+  return query<PaymentRecord>(
+    `SELECT p.*, COALESCE(p.invoice_no, 'INV-2026-' || LPAD((1000 + p.id)::text, 4, '0')) AS invoice_no,
+      u.name AS user_name, u.phone AS user_phone,
+      COALESCE(u.user_uid, 'AP-2026-' || LPAD((1000 + u.id)::text, 4, '0')) AS user_uid,
+      sp.name_bn AS plan_name_bn
+     FROM payments p
+     JOIN users u ON u.id = p.user_id
+     LEFT JOIN subscription_plans sp ON sp.code = p.plan_code
+     WHERE p.user_id = $1
+     ORDER BY p.created_at DESC`,
+    [userId]
   );
 }
 
@@ -317,10 +335,12 @@ export async function getAdminLessons(): Promise<AdminLessonRow[]> {
 
 export interface AdminUserRow {
   id: number;
+  user_uid: string;
   name: string;
   phone: string;
-  role: "student" | "teacher" | "admin";
+  role: "student" | "parent" | "teacher" | "admin";
   grade_slug: string | null;
+  guardian_name: string | null;
   plan: string;
   subscription_expires_at: string | null;
   created_at: string;
@@ -329,7 +349,8 @@ export interface AdminUserRow {
 
 export async function getAdminUsers(): Promise<AdminUserRow[]> {
   return query<AdminUserRow>(
-    `SELECT u.id, u.name, u.phone, u.role, u.grade_slug, u.plan,
+    `SELECT u.id, COALESCE(u.user_uid, 'AP-2026-' || LPAD((1000 + u.id)::text, 4, '0')) AS user_uid,
+      u.name, u.phone, u.role, u.grade_slug, u.guardian_name, u.plan,
       u.subscription_expires_at, u.created_at,
       COUNT(up.id) FILTER (WHERE up.completed = TRUE)::int AS completed_lessons
      FROM users u
@@ -337,6 +358,22 @@ export async function getAdminUsers(): Promise<AdminUserRow[]> {
      GROUP BY u.id
      ORDER BY u.created_at DESC
      LIMIT 100`
+  );
+}
+
+export async function getSecurityAuditLogs() {
+  return query<{
+    id: number;
+    event_type: string;
+    severity: "info" | "warning" | "critical";
+    actor_user_id: number | null;
+    actor_label: string | null;
+    ip_address: string | null;
+    user_agent: string | null;
+    details_bn: string;
+    created_at: string;
+  }>(
+    `SELECT * FROM security_audit_logs ORDER BY created_at DESC LIMIT 40`
   );
 }
 

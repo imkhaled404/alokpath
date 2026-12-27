@@ -28,6 +28,7 @@ interface Props {
   lesson: Lesson;
   communityVideos: CommunityVideo[];
   user: UserSession | null;
+  requireLogin: boolean;
   isLocked: boolean;
   initialCompleted: boolean;
 }
@@ -36,6 +37,7 @@ export default function LessonStudio({
   lesson,
   communityVideos,
   user,
+  requireLogin,
   isLocked,
   initialCompleted,
 }: Props) {
@@ -108,16 +110,18 @@ export default function LessonStudio({
               )}
             </div>
 
-            <button
-              type="button"
-              id="mark-complete-btn"
-              className={`btn btn-sm ${completed ? "btn-secondary" : "btn-primary"}`}
-              disabled={saving}
-              onClick={() => markComplete()}
-            >
-              <CheckCircle2 size={16} color={completed ? "#0F6E56" : "#fff"} />
-              <span>{completed ? "পাঠ সম্পন্ন ✓" : saving ? "সংরক্ষণ হচ্ছে..." : "পাঠ শেষ হয়েছে চিহ্নিত করো"}</span>
-            </button>
+            {!requireLogin && (
+              <button
+                type="button"
+                id="mark-complete-btn"
+                className={`btn btn-sm ${completed ? "btn-secondary" : "btn-primary"}`}
+                disabled={saving}
+                onClick={() => markComplete()}
+              >
+                <CheckCircle2 size={16} color={completed ? "#0F6E56" : "#fff"} />
+                <span>{completed ? "পাঠ সম্পন্ন ✓" : saving ? "সংরক্ষণ হচ্ছে..." : "পাঠ শেষ হয়েছে চিহ্নিত করো"}</span>
+              </button>
+            )}
           </div>
 
           <h1 style={{ fontSize: "clamp(24px, 3.2vw, 34px)", marginBottom: 10 }}>
@@ -137,8 +141,46 @@ export default function LessonStudio({
           )}
         </div>
 
-        {/* Paywall Lock Gate (only when admin activates paid mode AND lesson is not free AND user has no active plan) */}
-        {isLocked ? (
+        {/* Admin-controlled Student/Parent Login Gate */}
+        {requireLogin ? (
+          <div className="card card-pad" style={{ padding: "36px 24px", textAlign: "center" }}>
+            <div
+              style={{
+                width: 60,
+                height: 60,
+                borderRadius: 18,
+                background: "var(--brand-emerald-soft)",
+                color: "var(--brand-emerald)",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                margin: "0 auto 16px",
+              }}
+            >
+              <Lock size={28} />
+            </div>
+            <h2 style={{ fontSize: 25, marginBottom: 10 }}>
+              পাঠটি পড়তে শিক্ষার্থী বা অভিভাবকের ফ্রি ইউজার আইডি তৈরি করুন
+            </h2>
+            <p style={{ maxWidth: 540, margin: "0 auto 24px", color: "var(--ink-secondary)", fontSize: 15.5 }}>
+              মাত্র ১০ সেকেন্ডে আপনার মোবাইল নম্বর দিয়ে ফ্রি ইউজার আইডি (AP-2026-XXXX) খুললেই এই অধ্যায়ের অ্যানিমেশন, ৩ডি মডেল, ভার্চুয়াল ল্যাব, কুইজ ও আপনার শেখার অগ্রগতি ও বিলের তথ্য ড্যাশবোর্ডে সংরক্ষিত থাকবে।
+            </p>
+            <div style={{ display: "flex", justifyContent: "center", gap: 12, flexWrap: "wrap" }}>
+              <Link
+                href={`/auth?mode=register&next=${encodeURIComponent(`/lessons/${lesson.slug}`)}`}
+                className="btn btn-primary"
+              >
+                ফ্রি ইউজার আইডি তৈরি করুন
+              </Link>
+              <Link
+                href={`/auth?next=${encodeURIComponent(`/lessons/${lesson.slug}`)}`}
+                className="btn btn-secondary"
+              >
+                আগে থেকেই আইডি আছে? লগইন করুন
+              </Link>
+            </div>
+          </div>
+        ) : isLocked ? (
           <div className="card" style={{ padding: 40, textAlign: "center" }}>
             <div
               style={{

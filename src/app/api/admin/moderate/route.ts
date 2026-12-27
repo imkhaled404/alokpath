@@ -1,12 +1,22 @@
 import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
+import {
+  encryptSecret,
+  logSecurityEvent,
+  sanitizeText,
+  verifyCsrfOrigin,
+} from "@/lib/security";
 
 function slugify(prefix: string): string {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 }
 
 export async function POST(request: Request) {
+  if (!verifyCsrfOrigin(request)) {
+    return NextResponse.json({ error: "অবৈধ অনুরোধ (CSRF ব্লক)।" }, { status: 403 });
+  }
+
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
     return NextResponse.json(
@@ -15,6 +25,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const actorLabel = `${user.name} (${user.user_uid})`;
+
   try {
     const body = await request.json();
     const action = String(body.action ?? "");
@@ -22,11 +34,18 @@ export async function POST(request: Request) {
     if (action === "moderate_video") {
       const videoId = Number(body.videoId);
       const status = body.status === "approved" ? "approved" : "rejected";
-      const note = String(body.note ?? "").trim() || null;
+      const note = sanitizeText(body.note, 250) || null;
       await query(
         `UPDATE community_videos SET status = $1, reviewer_note = $2 WHERE id = $3`,
         [status, note, videoId]
       );
+      await logSecurityEvent({
+        eventType: "ADMIN_VIDEO_MODERATED",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `ভিডিও #${videoId} স্ট্যাটাস '${status}' করা হয়েছে।`,
+      });
       return NextResponse.json({ ok: true });
     }
 
@@ -43,8 +62,9 @@ export async function POST(request: Request) {
         id: number;
         user_id: number;
         plan_code: string;
+        invoice_no: string;
         status: string;
-      }>(`SELECT id, user_id, plan_code, status FROM payments WHERE id = $1`, [paymentId]);
+      }>(`SELECT id, user_id, plan_code, invoice_no, status FROM payments WHERE id = $1`, [paymentId]);
 
       if (!payment) {
         return NextResponse.json({ error: "পেমেন্ট পাওয়া যায়নি।" }, { status: 404 });
@@ -66,14 +86,26 @@ export async function POST(request: Request) {
           [payment.plan_code, days, payment.user_id]
         );
       }
+
+      await logSecurityEvent({
+        eventType: "ADMIN_PAYMENT_VERIFIED",
+        severity: status === "verified" ? "info" : "warning",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `ইনভয়েস ${payment.invoice_no || paymentId} স্ট্যাটাস '${status}' করা হয়েছে।`,
+      });
       return NextResponse.json({ ok: true });
     }
 
     if (action === "update_setting") {
-      const key = String(body.key ?? "").trim();
-      const value = String(body.value ?? "").trim();
+      const key = sanitizeText(body.key, 50);
+      const value = sanitizeText(body.value, 300);
       const allowed = new Set([
         "paywall_enabled",
+        "require_login_to_read",
+        "sandbox_instant_enabled",
+        "owasp_rate_limit_enabled",
         "free_lessons_per_book",
         "bkash_merchant_number",
         "nagad_merchant_number",
@@ -88,11 +120,61 @@ export async function POST(request: Request) {
          ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = NOW()`,
         [key, value]
       );
+      await logSecurityEvent({
+        eventType: "ADMIN_SETTING_UPDATED",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `প্ল্যাটফর্ম সেটিং '${key}' পরিবর্তন করে '${value}' করা হয়েছে।`,
+      });
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "update_gateway") {
+      const code = sanitizeText(body.code, 20).toLowerCase();
+      if (!["bkash", "nagad", "sslcommerz", "rocket"].includes(code)) {
+        return NextResponse.json({ error: "অবৈধ পেমেন্ট গেটওয়ে।" }, { status: 400 });
+      }
+      const enabled = Boolean(body.enabled);
+      const mode = body.mode === "live" ? "live" : "sandbox";
+      const merchantNumber = sanitizeText(body.merchantNumber, 40);
+      const storeId = sanitizeText(body.storeId, 80);
+      const appKey = sanitizeText(body.appKey, 120);
+      const instructionsBn = sanitizeText(body.instructionsBn, 300);
+      const rawSecret = String(body.apiSecret ?? "").trim();
+
+      if (rawSecret) {
+        const encrypted = encryptSecret(rawSecret);
+        await query(
+          `UPDATE payment_gateways
+           SET enabled = $1, mode = $2, merchant_number = $3, store_id = $4, app_key = $5,
+               secret_encrypted = $6, secret_configured = TRUE, instructions_bn = $7, updated_at = NOW()
+           WHERE code = $8`,
+          [enabled, mode, merchantNumber, storeId, appKey, encrypted, instructionsBn, code]
+        );
+      } else {
+        await query(
+          `UPDATE payment_gateways
+           SET enabled = $1, mode = $2, merchant_number = $3, store_id = $4, app_key = $5,
+               instructions_bn = $6, updated_at = NOW()
+           WHERE code = $7`,
+          [enabled, mode, merchantNumber, storeId, appKey, instructionsBn, code]
+        );
+      }
+
+      await logSecurityEvent({
+        eventType: "ADMIN_GATEWAY_UPDATED",
+        severity: "warning",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `পেমেন্ট গেটওয়ে '${code.toUpperCase()}' আপডেট (চালু: ${enabled ? "হ্যাঁ" : "না"}, মোড: ${mode}${rawSecret ? ", নতুন সিক্রেট AES-256 এনক্রিপ্টেড" : ""})।`,
+      });
       return NextResponse.json({ ok: true });
     }
 
     if (action === "update_plan_price") {
-      const code = String(body.code ?? "").trim();
+      const code = sanitizeText(body.code, 30);
       const priceBdt = Math.max(0, Math.min(5000, Number(body.priceBdt)));
       if (!code || Number.isNaN(priceBdt)) {
         return NextResponse.json({ error: "সঠিক মূল্য দিন।" }, { status: 400 });
@@ -101,6 +183,13 @@ export async function POST(request: Request) {
         priceBdt,
         code,
       ]);
+      await logSecurityEvent({
+        eventType: "ADMIN_PLAN_PRICE_UPDATED",
+        actorUserId: user.id,
+        actorLabel,
+        request,
+        detailsBn: `প্ল্যান '${code}'-এর মূল্য ৳${priceBdt} করা হয়েছে।`,
+      });
       return NextResponse.json({ ok: true });
     }
 

@@ -234,11 +234,14 @@ export interface SubscriptionPlan {
 
 export interface UserSession {
   id: number;
+  user_uid: string;
   name: string;
   phone: string;
   email: string | null;
-  role: "student" | "teacher" | "admin";
+  role: "student" | "parent" | "teacher" | "admin";
   grade_slug: string | null;
+  guardian_name?: string | null;
+  institution_name?: string | null;
   plan: string;
   subscription_expires_at: string | null;
   created_at: string;
@@ -246,15 +249,46 @@ export interface UserSession {
 
 export interface PaymentRecord {
   id: number;
+  invoice_no: string;
   user_id: number;
+  user_uid?: string;
   user_name?: string;
   user_phone?: string;
   plan_code: string;
   plan_name_bn?: string;
   amount_bdt: number;
-  provider: "bkash" | "nagad" | "rocket";
+  provider: "bkash" | "nagad" | "rocket" | "sslcommerz";
+  gateway_mode: string;
   sender_phone: string;
   trx_id: string;
   status: "pending" | "verified" | "rejected";
+  billing_period_start?: string | null;
+  billing_period_end?: string | null;
+  created_at: string;
+}
+
+export interface PaymentGateway {
+  code: "bkash" | "nagad" | "sslcommerz" | "rocket";
+  display_name_bn: string;
+  enabled: boolean;
+  mode: "sandbox" | "live";
+  merchant_number: string | null;
+  store_id: string | null;
+  app_key: string | null;
+  secret_configured: boolean;
+  instructions_bn: string;
+  sort_order: number;
+  updated_at?: string;
+}
+
+export interface SecurityAuditLog {
+  id: number;
+  event_type: string;
+  severity: "info" | "warning" | "critical";
+  actor_user_id: number | null;
+  actor_label: string | null;
+  ip_address: string | null;
+  user_agent: string | null;
+  details_bn: string;
   created_at: string;
 }

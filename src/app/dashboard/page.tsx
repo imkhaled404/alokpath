@@ -1,28 +1,40 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Award, BookOpen, CheckCircle2, CreditCard, ShieldCheck } from "lucide-react";
+import { Award, BookOpen, CheckCircle2, CreditCard, IdCard, ShieldCheck } from "lucide-react";
 import { getCurrentUser, hasActivePaidPlan } from "@/lib/auth";
-import { getUserProgress } from "@/lib/queries";
+import { getUserPayments, getUserProgress } from "@/lib/queries";
 import { formatBnDate, toBn } from "@/lib/bn";
 import LogoutButton from "@/components/LogoutButton";
+import BillingHistoryClient from "@/components/BillingHistoryClient";
 
 export const dynamic = "force-dynamic";
 
 export const metadata = {
-  title: "ড্যাশবোর্ড — আলোকপাঠ",
+  title: "ড্যাশবোর্ড ও বিলিং — আলোকপাঠ",
 };
 
 export default async function DashboardPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/auth");
 
-  const progress = await getUserProgress(user.id);
+  const [progress, payments] = await Promise.all([
+    getUserProgress(user.id),
+    getUserPayments(user.id),
+  ]);
+
   const completedCount = progress.filter((p) => p.completed).length;
   const avgScore =
     progress.length > 0
       ? Math.round(progress.reduce((s, p) => s + p.quiz_score, 0) / progress.length)
       : 0;
   const isPaid = hasActivePaidPlan(user);
+
+  const roleLabels: Record<string, string> = {
+    admin: "অ্যাডমিন অ্যাকাউন্ট",
+    parent: "অভিভাবক অ্যাকাউন্ট",
+    teacher: "শিক্ষক অ্যাকাউন্ট",
+    student: "শিক্ষার্থী অ্যাকাউন্ট",
+  };
 
   const planNames: Record<string, string> = {
     free: "ফ্রি শিক্ষার্থী",
@@ -32,8 +44,9 @@ export default async function DashboardPage() {
   };
 
   return (
-    <section className="section" style={{ paddingTop: 40 }}>
+    <section className="section" style={{ paddingTop: 36 }}>
       <div className="container">
+        {/* User ID & Account Card */}
         <div
           className="card card-pad"
           style={{
@@ -46,14 +59,20 @@ export default async function DashboardPage() {
           }}
         >
           <div>
-            <span className="badge badge-green" style={{ marginBottom: 8 }}>
-              {user.role === "admin" ? "অ্যাডমিন অ্যাকাউন্ট" : user.role === "teacher" ? "শিক্ষক / অভিভাবক" : "শিক্ষার্থী অ্যাকাউন্ট"}
-            </span>
-            <h1 style={{ fontSize: 30, marginBottom: 4 }}>স্বাগতম, {user.name}</h1>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginBottom: 8 }}>
+              <span className="badge badge-green">{roleLabels[user.role] ?? "শিক্ষার্থী"}</span>
+              <span className="badge badge-navy" style={{ fontFamily: "monospace" }}>
+                <IdCard size={13} />
+                ইউজার আইডি: {user.user_uid}
+              </span>
+            </div>
+            <h1 style={{ fontSize: "clamp(24px, 3.5vw, 30px)", marginBottom: 4 }}>
+              স্বাগতম, {user.name}
+            </h1>
             <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: 15 }}>
-              মোবাইল: {user.phone} · বর্তমান প্ল্যান:{" "}
-              <strong>{planNames[user.plan] ?? user.plan}</strong>
-              {user.subscription_expires_at && ` (মেয়াদ: ${formatBnDate(user.subscription_expires_at)})`}
+              মোবাইল: {user.phone}
+              {user.guardian_name ? ` · অভিভাবক/সন্তান: ${user.guardian_name}` : ""}
+              {user.institution_name ? ` · ${user.institution_name}` : ""}
             </p>
           </div>
 
@@ -73,7 +92,7 @@ export default async function DashboardPage() {
         </div>
 
         {/* Summary Stats */}
-        <div className="steps-grid" style={{ marginBottom: 28 }}>
+        <div className="steps-grid" style={{ marginBottom: 24 }}>
           <div className="card card-pad">
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--brand-emerald)", marginBottom: 6 }}>
               <CheckCircle2 size={20} />
@@ -97,9 +116,9 @@ export default async function DashboardPage() {
           <div className="card card-pad">
             <div style={{ display: "flex", alignItems: "center", gap: 10, color: "var(--brand-navy)", marginBottom: 6 }}>
               <CreditCard size={20} />
-              <span style={{ fontWeight: 600 }}>সাবস্ক্রিপশন অবস্থা</span>
+              <span style={{ fontWeight: 600 }}>বর্তমান প্ল্যান ও মেয়াদ</span>
             </div>
-            <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700, marginTop: 6 }}>
+            <div style={{ fontFamily: "var(--font-display)", fontSize: 22, fontWeight: 700, marginTop: 4 }}>
               {planNames[user.plan] ?? user.plan}
             </div>
             <div style={{ fontSize: 13, color: "var(--ink-muted)" }}>
@@ -109,6 +128,9 @@ export default async function DashboardPage() {
             </div>
           </div>
         </div>
+
+        {/* Billing & Invoices History */}
+        <BillingHistoryClient user={user} payments={payments} />
 
         {/* Recent Lesson Progress */}
         <div className="card card-pad">

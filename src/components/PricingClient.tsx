@@ -3,35 +3,37 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Check, CreditCard, ShieldCheck, Sparkles, X } from "lucide-react";
-import type { SubscriptionPlan, UserSession } from "@/lib/types";
+import { Check, CreditCard, ExternalLink, ShieldCheck, Sparkles, X } from "lucide-react";
+import type { PaymentGateway, SubscriptionPlan, UserSession } from "@/lib/types";
 import { formatBdt, formatBnDate, toBn } from "@/lib/bn";
 
 interface Props {
   plans: SubscriptionPlan[];
+  gateways: PaymentGateway[];
   user: UserSession | null;
   paywallEnabled: boolean;
-  bkashNumber: string;
-  nagadNumber: string;
+  sandboxEnabled: boolean;
 }
 
 export default function PricingClient({
   plans,
+  gateways,
   user,
   paywallEnabled,
-  bkashNumber,
-  nagadNumber,
+  sandboxEnabled,
 }: Props) {
   const router = useRouter();
   const [selectedPlan, setSelectedPlan] = useState<SubscriptionPlan | null>(null);
-  const [provider, setProvider] = useState<"bkash" | "nagad" | "rocket">("bkash");
+  const [provider, setProvider] = useState<string>(gateways[0]?.code ?? "bkash");
   const [senderPhone, setSenderPhone] = useState(user?.phone ?? "");
   const [trxId, setTrxId] = useState("");
   const [loading, setLoading] = useState(false);
-  const [message, setMessage] = useState<{ type: "ok" | "err"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: "ok" | "err"; text: string; invoiceNo?: string } | null>(null);
 
-  const submitPayment = async (demoInstant: boolean) => {
-    if (!selectedPlan) return;
+  const activeGateway = gateways.find((g) => g.code === provider) ?? gateways[0];
+
+  const submitPayment = async (opts: { demoInstant?: boolean; gatewayCheckout?: boolean }) => {
+    if (!selectedPlan || !activeGateway) return;
     if (!user) {
       router.push("/auth?next=/pricing");
       return;
@@ -44,17 +46,20 @@ export default function PricingClient({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           planCode: selectedPlan.code,
-          provider,
+          provider: activeGateway.code,
           senderPhone,
           trxId,
-          demoInstant,
+          demoInstant: Boolean(opts.demoInstant),
+          gatewayCheckout: Boolean(opts.gatewayCheckout),
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         setMessage({ type: "err", text: data.error || "পেমেন্ট জমা হয়নি।" });
+      } else if (data.redirectUrl) {
+        window.location.href = data.redirectUrl;
       } else {
-        setMessage({ type: "ok", text: data.message });
+        setMessage({ type: "ok", text: data.message, invoiceNo: data.invoiceNo });
         setTrxId("");
         router.refresh();
       }
@@ -84,17 +89,17 @@ export default function PricingClient({
         <div>
           <strong style={{ fontSize: 17, display: "block", marginBottom: 4 }}>
             {paywallEnabled
-              ? "প্রিপেইড সাবস্ক্রিপশন মোড চালু আছে — প্রতিটি বইয়ের ফ্রি পাঠের পাশাপাশি সব অধ্যায় আনলক করুন!"
-              : "এখন ফ্রি লঞ্চ পর্ব চলছে — প্রথম থেকে দ্বাদশ শ্রেণির সব পাঠ সবার জন্য সম্পূর্ণ বিনামূল্যে!"}
+              ? "প্রিপেইড সাবস্ক্রিপশন মোড চালু আছে — সব অধ্যায়, ৩ডি মডেল ও সৃজনশীল প্রশ্ন আনলক করুন!"
+              : "এখন ফ্রি লঞ্চ পর্ব চলছে — ফ্রি ইউজার আইডি খুলে সব পাঠ বিনামূল্যে পড়তে পারবেন!"}
           </strong>
           <span style={{ fontSize: 14.5, color: "var(--ink-secondary)" }}>
-            ভবিষ্যতে স্বয়ংক্রিয় চার্জ বা কার্ডের ঝামেলা ছাড়াই প্রিপেইড বিকাশ/নগদ/রকেটে মাসে মাত্র ৩০–৫০ টাকায় সব সুবিধা চালু রাখা যাবে।
+            সক্রিয় পেমেন্ট গেটওয়ে: {gateways.map((g) => g.code.toUpperCase()).join(" · ") || "অ্যাডমিন প্যানেল থেকে চালু করুন"}। প্রতিটি পেমেন্টে স্বয়ংক্রিয় ইনভয়েস ও রসিদ ড্যাশবোর্ডে সংরক্ষিত থাকে।
           </span>
         </div>
         {user && (
           <div className="badge badge-navy" style={{ padding: "8px 14px", fontSize: 13.5 }}>
-            তোমার বর্তমান প্ল্যান: {user.plan === "free" ? "ফ্রি" : user.plan}{" "}
-            {user.subscription_expires_at ? `(মেয়াদ: ${formatBnDate(user.subscription_expires_at)})` : ""}
+            আইডি: {user.user_uid} · প্ল্যান: {user.plan === "free" ? "ফ্রি" : user.plan}
+            {user.subscription_expires_at ? ` (${formatBnDate(user.subscription_expires_at)})` : ""}
           </div>
         )}
       </div>
@@ -121,9 +126,7 @@ export default function PricingClient({
                     {formatBdt(plan.price_bdt)}
                   </span>
                   <span style={{ fontSize: 14, color: "var(--ink-muted)", marginLeft: 6 }}>
-                    {plan.price_bdt === 0
-                      ? "/ চিরকাল"
-                      : `/ ${toBn(plan.duration_days)} দিন`}
+                    {plan.price_bdt === 0 ? "/ চিরকাল" : `/ ${toBn(plan.duration_days)} দিন`}
                   </span>
                 </div>
 
@@ -138,21 +141,22 @@ export default function PricingClient({
               </div>
 
               {plan.price_bdt === 0 ? (
-                <Link href="/books" className="btn btn-secondary" style={{ width: "100%", whiteSpace: "nowrap" }}>
-                  {isCurrent ? "পড়া শুরু করো" : "ফ্রি পড়া শুরু করো"}
+                <Link href={user ? "/books" : "/auth?mode=register"} className="btn btn-secondary" style={{ width: "100%", whiteSpace: "nowrap" }}>
+                  {isCurrent ? "পড়া শুরু করো" : "ফ্রি ইউজার আইডি খুলুন"}
                 </Link>
               ) : (
                 <button
                   type="button"
                   className={`btn ${isPopular ? "btn-primary" : "btn-secondary"}`}
                   style={{ width: "100%", whiteSpace: "nowrap" }}
+                  disabled={gateways.length === 0}
                   onClick={() => {
                     setSelectedPlan(plan);
                     setMessage(null);
                   }}
                 >
                   <CreditCard size={16} />
-                  <span>বিকাশ / নগদে নাও</span>
+                  <span>পেমেন্ট করুন</span>
                 </button>
               )}
             </div>
@@ -160,14 +164,14 @@ export default function PricingClient({
         })}
       </div>
 
-      {/* Bangladesh Prepaid Payment Transparency Note */}
+      {/* Security & Prepaid Transparency Note */}
       <div className="card card-pad" style={{ marginTop: 32 }}>
         <h3 style={{ fontSize: 20, marginBottom: 10, display: "flex", alignItems: "center", gap: 8 }}>
           <ShieldCheck size={20} color="#0F6E56" />
-          <span>কেন অটো-রিকারিং নয়, বরং প্রিপেইড পাস?</span>
+          <span>নিরাপদ পেমেন্ট ও পূর্ণাঙ্গ বিলের রসিদ</span>
         </h3>
         <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: 15 }}>
-          বাংলাদেশের বাস্তবতায় বেশিরভাগ শিক্ষার্থী ও অভিভাবকের ক্রেডিট কার্ড নেই এবং স্বয়ংক্রিয় টাকা কাটা নিয়ে দ্বিধা থাকে। তাই আলোকপাঠে কোনো গোপন অটো-চার্জ নেই — তুমি যতদিনের পাস নেবে (১ মাস, ৩ মাস বা ১ বছর), শুধু ততদিনের জন্যই এককালীন বিকাশ/নগদ/রকেটে পেমেন্ট করবে। মেয়াদ শেষ হওয়ার আগে আমরা রিমাইন্ডার পাঠাবো।
+          আলোকপাঠে কোনো গোপন অটো-চার্জ নেই — কেবল প্রিপেইড পাস (১ মাস, ৩ মাস বা ১ বছর)। প্রতিটি পেমেন্টের বিপরীতে ইউনিক ইনভয়েস নম্বর (`INV-2026-XXXX`) তৈরি হয় যা শিক্ষার্থী বা অভিভাবকের ড্যাশবোর্ড থেকে যেকোনো সময় দেখা ও প্রিন্ট করা যায়।
         </p>
       </div>
 
@@ -177,122 +181,153 @@ export default function PricingClient({
           <div className="modal-box" onClick={(e) => e.stopPropagation()}>
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 16 }}>
               <div>
-                <h3 style={{ fontSize: 21 }}>{selectedPlan.name_bn} — প্রিপেইড চেকআউট</h3>
+                <h3 style={{ fontSize: 21 }}>{selectedPlan.name_bn} — প্রিপেইড বিল চেকআউট</h3>
                 <p style={{ margin: "2px 0 0", fontSize: 14, color: "var(--ink-muted)" }}>
-                  মোট পরিশোধযোগ্য: <strong style={{ color: "var(--brand-emerald)" }}>{formatBdt(selectedPlan.price_bdt)}</strong> ({toBn(selectedPlan.duration_days)} দিন)
+                  মোট বিল: <strong style={{ color: "var(--brand-emerald)" }}>{formatBdt(selectedPlan.price_bdt)}</strong> · মেয়াদ {toBn(selectedPlan.duration_days)} দিন
                 </p>
               </div>
-              <button type="button" className="icon-btn" onClick={() => setSelectedPlan(null)}>
+              <button type="button" className="icon-btn" onClick={() => setSelectedPlan(null)} aria-label="বন্ধ করুন">
                 <X size={16} />
               </button>
             </div>
 
             {!user ? (
               <div style={{ textAlign: "center", padding: "20px 0" }}>
-                <p style={{ marginBottom: 16 }}>প্রিপেইড পাস সক্রিয় করতে আগে তোমার মোবাইল নম্বর দিয়ে ফ্রি অ্যাকাউন্টে লগইন করো।</p>
-                <Link href="/auth?next=/pricing" className="btn btn-primary">
-                  লগইন / অ্যাকাউন্ট তৈরি করো
+                <p style={{ marginBottom: 16 }}>
+                  বিল ও ইনভয়েস সংরক্ষণের জন্য আগে শিক্ষার্থী বা অভিভাবকের ইউজার আইডি তৈরি / লগইন করুন।
+                </p>
+                <Link href="/auth?mode=register&next=/pricing" className="btn btn-primary">
+                  ইউজার আইডি তৈরি / লগইন করুন
                 </Link>
               </div>
+            ) : !activeGateway ? (
+              <p style={{ color: "#9e271b" }}>বর্তমানে কোনো পেমেন্ট গেটওয়ে সক্রিয় নেই।</p>
             ) : (
               <>
                 <div className="form-group">
-                  <label className="form-label">পেমেন্ট মাধ্যম বাছাই করো</label>
-                  <div className="grid-3-responsive">
-                    {[
-                      { id: "bkash", label: "bKash (বিকাশ)", color: "#D12053" },
-                      { id: "nagad", label: "Nagad (নগদ)", color: "#ED1C24" },
-                      { id: "rocket", label: "Rocket (রকেট)", color: "#8B2C8E" },
-                    ].map((p) => (
+                  <label className="form-label">পেমেন্ট গেটওয়ে বাছাই করুন</label>
+                  <div className="grid-2-responsive" style={{ gap: 8 }}>
+                    {gateways.map((gw) => (
                       <button
-                        key={p.id}
+                        key={gw.code}
                         type="button"
-                        onClick={() => setProvider(p.id as typeof provider)}
+                        onClick={() => setProvider(gw.code)}
                         className="quiz-option"
                         style={{
-                          justifyContent: "center",
-                          borderColor: provider === p.id ? p.color : undefined,
-                          background: provider === p.id ? `${p.color}12` : undefined,
-                          fontWeight: provider === p.id ? 700 : 500,
+                          justifyContent: "space-between",
+                          borderColor: activeGateway.code === gw.code ? "var(--brand-emerald)" : undefined,
+                          background: activeGateway.code === gw.code ? "var(--brand-emerald-soft)" : undefined,
+                          fontWeight: activeGateway.code === gw.code ? 700 : 500,
                         }}
                       >
-                        {p.label}
+                        <span>{gw.display_name_bn.split(" ")[0]}</span>
+                        <span className="badge badge-navy" style={{ fontSize: 11 }}>
+                          {gw.mode === "live" ? "Live" : "Sandbox"}
+                        </span>
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div style={{ padding: 14, borderRadius: 12, background: "var(--bg-warm)", marginBottom: 16, fontSize: 14 }}>
-                  <div>
-                    <strong>মার্চেন্ট / পেমেন্ট নম্বর ({provider.toUpperCase()}):</strong>{" "}
-                    <span style={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700 }}>
-                      {provider === "nagad" ? nagadNumber : bkashNumber}
-                    </span>
-                  </div>
-                  <div style={{ color: "var(--ink-secondary)", marginTop: 4 }}>
-                    {formatBdt(selectedPlan.price_bdt)} সেন্ড মানি / পেমেন্ট করে নিচে তোমার নম্বর ও TrxID দাও — অথবা নিচের ডেমো বাটনে ক্লিক করে সাথে সাথে টেস্ট করো!
-                  </div>
+                  <div style={{ fontWeight: 700, marginBottom: 4 }}>{activeGateway.display_name_bn}</div>
+                  {activeGateway.merchant_number && (
+                    <div style={{ marginBottom: 4 }}>
+                      <strong>মার্চেন্ট নম্বর:</strong>{" "}
+                      <span style={{ fontFamily: "monospace", fontSize: 15, fontWeight: 700 }}>
+                        {activeGateway.merchant_number}
+                      </span>
+                    </div>
+                  )}
+                  <div style={{ color: "var(--ink-secondary)" }}>{activeGateway.instructions_bn}</div>
                 </div>
 
-                <div className="grid-2-responsive">
-                  <div className="form-group">
-                    <label className="form-label">যে নম্বর থেকে পাঠিয়েছ</label>
-                    <input
-                      className="form-input"
-                      placeholder="017XXXXXXXX"
-                      value={senderPhone}
-                      onChange={(e) => setSenderPhone(e.target.value)}
-                    />
+                {activeGateway.code === "sslcommerz" ? (
+                  <div style={{ marginBottom: 14 }}>
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={loading}
+                      onClick={() => submitPayment({ gatewayCheckout: true })}
+                      style={{ width: "100%", marginBottom: 10 }}
+                    >
+                      <ExternalLink size={16} />
+                      <span>
+                        {loading ? "গেটওয়েতে সংযোগ হচ্ছে..." : "SSLCommerz নিরাপদ পেমেন্ট পেজে যান"}
+                      </span>
+                    </button>
                   </div>
-                  <div className="form-group">
-                    <label className="form-label">Transaction ID (TrxID)</label>
-                    <input
-                      className="form-input"
-                      placeholder="যেমন: BKA8X92KL"
-                      value={trxId}
-                      onChange={(e) => setTrxId(e.target.value)}
-                    />
-                  </div>
-                </div>
+                ) : (
+                  <>
+                    <div className="grid-2-responsive">
+                      <div className="form-group">
+                        <label className="form-label">যে নম্বর থেকে পাঠিয়েছেন</label>
+                        <input
+                          className="form-input"
+                          placeholder="017XXXXXXXX"
+                          value={senderPhone}
+                          onChange={(e) => setSenderPhone(e.target.value)}
+                        />
+                      </div>
+                      <div className="form-group">
+                        <label className="form-label">Transaction ID (TrxID)</label>
+                        <input
+                          className="form-input"
+                          placeholder="যেমন: BKA8X92KL"
+                          value={trxId}
+                          onChange={(e) => setTrxId(e.target.value)}
+                        />
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      className="btn btn-primary"
+                      disabled={loading}
+                      onClick={() => submitPayment({})}
+                      style={{ width: "100%", marginBottom: 10 }}
+                    >
+                      {loading ? "প্রক্রিয়াধীন..." : "TrxID জমা দিয়ে বিল সাবমিট করুন"}
+                    </button>
+                  </>
+                )}
+
+                {sandboxEnabled && (
+                  <button
+                    type="button"
+                    className="btn btn-amber"
+                    disabled={loading}
+                    onClick={() => submitPayment({ demoInstant: true })}
+                    style={{ width: "100%" }}
+                  >
+                    <Sparkles size={16} />
+                    <span>ডেমো স্যান্ডবক্স পেমেন্ট (তাৎক্ষণিক ইনভয়েস টেস্ট)</span>
+                  </button>
+                )}
 
                 {message && (
                   <div
                     style={{
                       padding: "12px 14px",
                       borderRadius: 10,
-                      marginBottom: 14,
+                      marginTop: 14,
                       background: message.type === "ok" ? "#e6f4ef" : "#fdeceb",
                       color: message.type === "ok" ? "#0a5240" : "#9e271b",
                       fontSize: 14,
                       fontWeight: 600,
                     }}
                   >
-                    {message.text}
+                    <div>{message.text}</div>
+                    {message.invoiceNo && (
+                      <Link
+                        href="/dashboard"
+                        style={{ display: "inline-block", marginTop: 8, textDecoration: "underline", color: "#0F6E56" }}
+                      >
+                        ড্যাশবোর্ডে বিলের রসিদ দেখুন →
+                      </Link>
+                    )}
                   </div>
                 )}
-
-                <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    disabled={loading}
-                    onClick={() => submitPayment(false)}
-                    style={{ width: "100%" }}
-                  >
-                    {loading ? "প্রক্রিয়াধীন..." : "TrxID জমা দিয়ে ভেরিফিকেশনে পাঠাও"}
-                  </button>
-
-                  <button
-                    type="button"
-                    className="btn btn-amber"
-                    disabled={loading}
-                    onClick={() => submitPayment(true)}
-                    style={{ width: "100%" }}
-                  >
-                    <Sparkles size={16} />
-                    <span>ডেমো {provider.toUpperCase()} পেমেন্ট (তাৎক্ষণিক সক্রিয়করণ টেস্ট)</span>
-                  </button>
-                </div>
               </>
             )}
           </div>

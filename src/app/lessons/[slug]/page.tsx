@@ -30,6 +30,7 @@ export default async function LessonPage({ params }: Props) {
       : Promise.resolve(null),
   ]);
 
+  const requireLogin = settings.require_login_to_read === "true" && !user;
   const paywallEnabled = settings.paywall_enabled === "true";
   const isLocked = paywallEnabled && !lesson.is_free && !hasActivePaidPlan(user);
 
@@ -38,6 +39,7 @@ export default async function LessonPage({ params }: Props) {
       lesson={lesson}
       communityVideos={communityVideos}
       user={user}
+      requireLogin={requireLogin}
       isLocked={isLocked}
       initialCompleted={Boolean(progressRow?.completed)}
     />
