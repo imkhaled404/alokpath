@@ -1,36 +1,33 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# আলোকপাঠ (Alokpath) — অ্যানিমেশনে বাংলায় পাঠ্যবই
 
-## Getting Started
+প্রথম থেকে দ্বাদশ শ্রেণির NCTB পাঠ্যবইয়ের অধ্যায়ভিত্তিক ইন্টারঅ্যাকটিভ বাংলা শিক্ষামূলক প্ল্যাটফর্ম। প্রতিটি পাঠে রয়েছে:
 
-First, run the development server:
+- **ভিডিও-দৃশ্য**: বাংলা উপশিরোনামসহ অ্যানিমেটেড দৃশ্য ও গল্প
+- **৩ডি মডেল**: Three.js WebGL ইন্টারঅ্যাকটিভ ৩৬০° মডেল (উদ্ভিদ কোষ, সৌরজগৎ, DNA, ভাইরাস, প্রিজম, বোর পরমাণু, পানির অণু, জ্যামিতি)
+- **চার্ট ও চিত্র**: ইন্টারঅ্যাকটিভ ডেটা ভিজ্যুয়ালাইজেশন
+- **খেলা ও ভার্চুয়াল ল্যাব**: ওহমের সূত্র (V=IR), সালোকসংশ্লেষণ সিমুলেটর, ভগ্নাংশ পিঠা, ত্রিভুজ ক্ষেত্রফল ও জোড়া মেলানো খেলা
+- **কুইজ ও সৃজনশীল প্রশ্ন**: বহুনির্বাচনি (MCQ), সংক্ষিপ্ত ও বোর্ড পরীক্ষার সৃজনশীল প্রশ্ন (উদ্দীপক + ক, খ, গ, ঘ) উত্তরের ইঙ্গিতসহ
+- **বয়স অনুযায়ী ডিজাইন**: প্রাথমিক (রঙিন খেলাঘর), নিম্ন মাধ্যমিক (বিজ্ঞান ল্যাব) ও মাধ্যমিক/উচ্চমাধ্যমিক (পরীক্ষা প্রস্তুতি)
+- **কমিউনিটি ভিডিও ও মডারেশন**: প্রতিটি পাঠের নিচে Claude Code / AI প্রম্পট জেনারেটর, ভিডিও সাবমিশন এবং অ্যাডমিন অনুমোদন প্যানেল
+- **ফ্রি থেকে প্রিপেইড সাবস্ক্রিপশন (৳৩০–৳৫০/মাস)**: প্রথম দিন থেকেই ডেটাবেসে `plan`, `subscription_expires_at`, বিকাশ/নগদ/রকেট প্রিপেইড চেকআউট এবং অ্যাডমিন প্যানেল থেকে লাইভ ফ্রি/পেইড সুইচ ও মূল্য পরিবর্তন।
 
+## টেক স্ট্যাক
+- **Frontend & API**: Next.js (App Router, TypeScript), Vanilla CSS Design System, `Hind Siliguri` & `Noto Sans Bengali`
+- **3D Engine**: Three.js (WebGL)
+- **Database**: Neon Serverless PostgreSQL (`@neondatabase/serverless`)
+- **Hosting**: Vercel
+
+## লোকাল সেটআপ
 ```bash
+npm install
+cp .env.example .env.local
+# .env.local ফাইলে আপনার Neon PostgreSQL DATABASE_URL দিন
+node scripts/seed.mjs
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## ডেমো অ্যাকাউন্ট
+- **অ্যাডমিন**: `01700000000` / `admin1234` (`/admin`)
+- **শিক্ষার্থী**: `01711111111` / `student1234` (`/dashboard`)
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+> **ডিসক্লেইমার**: এটি জাতীয় শিক্ষাক্রম ও পাঠ্যপুস্তক বোর্ডের (NCTB) অফিসিয়াল ওয়েবসাইট নয়। পাঠ্যবইয়ের শিরোনাম ও বিষয়বস্তুর স্বত্ব সংশ্লিষ্ট কর্তৃপক্ষের।
