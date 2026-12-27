@@ -198,7 +198,7 @@ export default function PricingClient({
               <>
                 <div className="form-group">
                   <label className="form-label">পেমেন্ট মাধ্যম বাছাই করো</label>
-                  <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 10 }}>
+                  <div className="grid-3-responsive">
                     {[
                       { id: "bkash", label: "bKash (বিকাশ)", color: "#D12053" },
                       { id: "nagad", label: "Nagad (নগদ)", color: "#ED1C24" },
@@ -234,7 +234,7 @@ export default function PricingClient({
                   </div>
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+                <div className="grid-2-responsive">
                   <div className="form-group">
                     <label className="form-label">যে নম্বর থেকে পাঠিয়েছ</label>
                     <input

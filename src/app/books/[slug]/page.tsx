@@ -41,15 +41,8 @@ export default async function BookDetailPage({ params }: Props) {
 
         {/* Book Hero Banner */}
         <div
-          className="card"
-          style={{
-            padding: 32,
-            marginBottom: 32,
-            display: "grid",
-            gridTemplateColumns: "220px 1fr",
-            gap: 28,
-            alignItems: "center",
-          }}
+          className="card card-pad book-hero-grid"
+          style={{ marginBottom: 32 }}
         >
           <div
             className="book-cover"

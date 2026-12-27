@@ -166,15 +166,17 @@ export default function StoryVideoModal({ story, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="video-stage" style={{ borderRadius: 0, border: "none" }}>
-          <div style={{ position: "relative", aspectRatio: "16/9", overflow: "hidden" }}>
+          <div className="story-modal-stage">
             <img
               src={story.image}
               alt={story.title}
               style={{
+                position: "absolute",
+                inset: 0,
                 width: "100%",
                 height: "100%",
                 objectFit: "cover",
-                filter: "brightness(0.58)",
+                filter: "brightness(0.54)",
                 transform: `scale(${1 + index * 0.03})`,
                 transition: "transform 1.2s ease",
               }}

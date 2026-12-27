@@ -1270,6 +1270,50 @@ img {
   color: #1e466e;
 }
 
+/* Reusable Responsive Grid Helpers */
+.grid-2-responsive {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.grid-3-responsive {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.book-hero-grid {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 28px;
+  align-items: center;
+}
+
+.admin-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.video-cards-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 20px;
+}
+
+.hide-mobile {
+  display: inline;
+}
+
+.story-modal-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  min-height: 300px;
+  overflow: hidden;
+}
+
 /* Responsive */
 @media (max-width: 1024px) {
   .hero-grid,
@@ -1280,7 +1324,8 @@ img {
   }
 
   .books-grid,
-  .pricing-grid {
+  .pricing-grid,
+  .admin-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
@@ -1294,8 +1339,83 @@ img {
 }
 
 @media (max-width: 768px) {
+  html, body {
+    overflow-x: clip;
+  }
+
+  .container {
+    padding: 0 15px;
+  }
+
+  .section {
+    padding: 44px 0;
+  }
+
+  .hero-section {
+    padding: 28px 0 42px;
+  }
+
+  .hero-grid {
+    gap: 26px;
+  }
+
+  .hero-lead {
+    font-size: 16px;
+  }
+
+  .hero-cta-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .hero-cta-row .btn {
+    width: 100%;
+  }
+
+  .hero-art-caption {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px 14px;
+    font-size: 13.5px;
+  }
+
+  .top-ribbon {
+    font-size: 12.5px;
+    padding: 7px 12px;
+  }
+
+  .navbar-inner {
+    height: 62px;
+    gap: 8px;
+  }
+
+  .brand-mark {
+    width: 34px;
+    height: 34px;
+  }
+
+  .brand-name {
+    font-size: 18.5px;
+  }
+
+  .brand-tagline,
+  .hide-mobile,
+  .nav-admin-desktop {
+    display: none !important;
+  }
+
   .nav-links {
     display: none;
+  }
+
+  .nav-actions {
+    gap: 6px;
+  }
+
+  .icon-btn {
+    height: 36px;
+    padding: 0 10px;
   }
 
   .mobile-menu-btn {
@@ -1307,35 +1427,145 @@ img {
   .pillars-grid,
   .books-grid,
   .pricing-grid,
-  .footer-grid {
+  .footer-grid,
+  .grid-2-responsive,
+  .book-hero-grid {
     grid-template-columns: 1fr;
+  }
+
+  .grid-3-responsive {
+    grid-template-columns: 1fr;
+  }
+
+  .book-hero-grid > .book-cover {
+    max-width: 210px;
+    width: 100%;
+    margin: 0 auto;
   }
 
   .grades-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
   }
 
-  .hero-stats-strip {
+  .grade-box {
+    padding: 14px;
+    min-height: 118px;
+  }
+
+  .grade-box h3 {
+    font-size: 16px;
+  }
+
+  .hero-stats-strip,
+  .admin-stats-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
+  .stream-tabs {
+    display: flex;
+    max-width: 100%;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+  }
+
+  .stream-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .stream-tab {
+    white-space: nowrap;
+    flex-shrink: 0;
+    padding: 8px 13px;
+    font-size: 13.5px;
+  }
+
+  .studio-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 6px;
+  }
+
+  .studio-tab {
+    font-size: 13.5px;
+    padding: 10px 10px;
+    justify-content: center;
+  }
+
+  .video-canvas-area {
+    min-height: 230px;
+    padding: 14px;
+  }
+
+  .video-subtitle-bar {
+    padding: 14px;
+  }
+
+  .video-subtitle-text {
+    font-size: 16.5px;
+  }
+
+  .viewer-3d-canvas {
+    height: 290px;
+  }
+
   .contributor-box {
-    padding: 26px;
+    padding: 22px 18px;
+    gap: 24px;
   }
 
   .studio-panel,
-  .lesson-header-card {
+  .lesson-header-card,
+  .card-pad {
     padding: 18px;
+  }
+
+  .modal-backdrop {
+    padding: 12px;
+  }
+
+  .modal-box {
+    padding: 18px;
+    max-height: 92vh;
+    border-radius: 16px;
+  }
+
+  .story-modal-stage {
+    aspect-ratio: auto;
+    min-height: 330px;
+  }
+
+  .story-body {
+    padding: 18px;
+  }
+
+  .story-title {
+    font-size: 19px;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 10px 10px;
+    font-size: 13.5px;
   }
 }
 
 .mobile-drawer {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border-soft);
-  padding: 14px 20px 20px;
+  box-shadow: 0 12px 28px rgba(26, 36, 33, 0.12);
+  padding: 12px 16px 18px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
+}
+
+.mobile-drawer .nav-link {
+  padding: 11px 14px;
+  font-size: 15.5px;
 }
 
 @keyframes floatSlow {

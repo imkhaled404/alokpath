@@ -287,3 +287,56 @@ export async function searchLessonsAndBooks(q: string) {
   ]);
   return { books, lessons };
 }
+
+export interface AdminLessonRow {
+  id: number;
+  slug: string;
+  title_bn: string;
+  is_free: boolean;
+  duration_minutes: number;
+  chapter_number: number;
+  chapter_title_bn: string;
+  book_id: number;
+  book_title_bn: string;
+  grade_name_bn: string;
+}
+
+export async function getAdminLessons(): Promise<AdminLessonRow[]> {
+  return query<AdminLessonRow>(
+    `SELECT l.id, l.slug, l.title_bn, l.is_free, l.duration_minutes,
+      c.chapter_number, c.title_bn AS chapter_title_bn,
+      b.id AS book_id, b.title_bn AS book_title_bn,
+      g.name_bn AS grade_name_bn
+     FROM lessons l
+     JOIN chapters c ON c.id = l.chapter_id
+     JOIN books b ON b.id = c.book_id
+     JOIN grades g ON g.id = b.grade_id
+     ORDER BY g.order_index ASC, b.id ASC, c.chapter_number ASC, l.lesson_number ASC`
+  );
+}
+
+export interface AdminUserRow {
+  id: number;
+  name: string;
+  phone: string;
+  role: "student" | "teacher" | "admin";
+  grade_slug: string | null;
+  plan: string;
+  subscription_expires_at: string | null;
+  created_at: string;
+  completed_lessons: number;
+}
+
+export async function getAdminUsers(): Promise<AdminUserRow[]> {
+  return query<AdminUserRow>(
+    `SELECT u.id, u.name, u.phone, u.role, u.grade_slug, u.plan,
+      u.subscription_expires_at, u.created_at,
+      COUNT(up.id) FILTER (WHERE up.completed = TRUE)::int AS completed_lessons
+     FROM users u
+     LEFT JOIN user_progress up ON up.user_id = u.id
+     GROUP BY u.id
+     ORDER BY u.created_at DESC
+     LIMIT 100`
+  );
+}
+

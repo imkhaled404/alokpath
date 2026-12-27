@@ -35,7 +35,7 @@ function MatchPairsGame({ pairs }: { pairs: ActivityMatchPair[] }) {
 
   return (
     <div>
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 16 }}>
+      <div className="grid-2-responsive">
         <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
           <div style={{ fontSize: 13, fontWeight: 700, color: "var(--ink-muted)" }}>বাম দিক থেকে বেছে নাও</div>
           {pairs.map((p, idx) => {
@@ -167,7 +167,7 @@ export default function InteractiveActivity({ data }: Props) {
       {data.kind === "match_pairs" && data.pairs && <MatchPairsGame pairs={data.pairs} />}
 
       {data.kind === "slider_lab" && slider && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 24, alignItems: "center" }}>
+        <div className="grid-2-responsive" style={{ gap: 24, alignItems: "center" }}>
           <div>
             <div className="form-group">
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 4 }}>

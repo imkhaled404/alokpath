@@ -126,7 +126,7 @@ export default function AuthPage() {
             </div>
 
             {mode === "register" && (
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div className="grid-2-responsive">
                 <div className="form-group">
                   <label className="form-label">শ্রেণি</label>
                   <select className="form-select" value={gradeSlug} onChange={(e) => setGradeSlug(e.target.value)}>

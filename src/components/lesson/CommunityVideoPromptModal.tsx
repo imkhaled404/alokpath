@@ -133,7 +133,7 @@ export default function CommunityVideoPromptModal({
             <form onSubmit={handleSubmit}>
               <h4 style={{ fontSize: 17, marginBottom: 12 }}>ধাপ ২: বানানো ভিডিওটি অনুমোদনের জন্য জমা দাও</h4>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div className="grid-2-responsive">
                 <div className="form-group">
                   <label className="form-label">তোমার নাম *</label>
                   <input
@@ -156,7 +156,7 @@ export default function CommunityVideoPromptModal({
                 </div>
               </div>
 
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <div className="grid-2-responsive">
                 <div className="form-group">
                   <label className="form-label">পরিচয়</label>
                   <select className="form-select" value={authorRole} onChange={(e) => setAuthorRole(e.target.value)}>

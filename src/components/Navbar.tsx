@@ -115,11 +115,11 @@ export default function Navbar({ user }: NavbarProps) {
               aria-label="খুঁজুন"
             >
               <Search size={16} />
-              <span style={{ display: "inline" }}>খুঁজুন</span>
+              <span className="hide-mobile">খুঁজুন</span>
             </button>
 
             {user?.role === "admin" && (
-              <Link href="/admin" className="icon-btn" title="অ্যাডমিন প্যানেল">
+              <Link href="/admin" className="icon-btn nav-admin-desktop" title="অ্যাডমিন প্যানেল">
                 <ShieldCheck size={16} color="#0F6E56" />
                 <span>অ্যাডমিন</span>
               </Link>
@@ -133,7 +133,7 @@ export default function Navbar({ user }: NavbarProps) {
             ) : (
               <Link href="/auth" className="btn btn-primary btn-sm">
                 <Sparkles size={15} />
-                <span>ড্যাশবোর্ড</span>
+                <span>লগইন</span>
               </Link>
             )}
 
@@ -160,13 +160,21 @@ export default function Navbar({ user }: NavbarProps) {
                 {item.label}
               </Link>
             ))}
+            <Link
+              href={user ? "/dashboard" : "/auth"}
+              className="nav-link"
+              onClick={() => setMobileOpen(false)}
+            >
+              {user ? "আমার ড্যাশবোর্ড" : "লগইন / অ্যাকাউন্ট"}
+            </Link>
             {user?.role === "admin" && (
               <Link
                 href="/admin"
                 className="nav-link"
+                style={{ color: "#0F6E56", fontWeight: 700 }}
                 onClick={() => setMobileOpen(false)}
               >
-                অ্যাডমিন প্যানেল
+                অ্যাডমিন ও মডারেশন প্যানেল
               </Link>
             )}
           </div>

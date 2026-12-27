@@ -2,10 +2,17 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db";
 
+function slugify(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+}
+
 export async function POST(request: Request) {
   const user = await getCurrentUser();
   if (!user || user.role !== "admin") {
-    return NextResponse.json({ error: "শুধুমাত্র অ্যাডমিন এই কাজটি করতে পারবেন।" }, { status: 403 });
+    return NextResponse.json(
+      { error: "শুধুমাত্র অ্যাডমিন এই কাজটি করতে পারবেন।" },
+      { status: 403 }
+    );
   }
 
   try {
@@ -20,6 +27,12 @@ export async function POST(request: Request) {
         `UPDATE community_videos SET status = $1, reviewer_note = $2 WHERE id = $3`,
         [status, note, videoId]
       );
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_video") {
+      const videoId = Number(body.videoId);
+      await query(`DELETE FROM community_videos WHERE id = $1`, [videoId]);
       return NextResponse.json({ ok: true });
     }
 
@@ -91,9 +104,225 @@ export async function POST(request: Request) {
       return NextResponse.json({ ok: true });
     }
 
+    if (action === "toggle_lesson_free") {
+      const lessonId = Number(body.lessonId);
+      const isFree = Boolean(body.isFree);
+      await query(`UPDATE lessons SET is_free = $1 WHERE id = $2`, [isFree, lessonId]);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "delete_lesson") {
+      const lessonId = Number(body.lessonId);
+      await query(`DELETE FROM lessons WHERE id = $1`, [lessonId]);
+      return NextResponse.json({ ok: true });
+    }
+
+    if (action === "create_book") {
+      const gradeId = Number(body.gradeId);
+      const titleBn = String(body.titleBn ?? "").trim();
+      const subjectBn = String(body.subjectBn ?? "").trim();
+      const stream = ["general", "technical", "english_version"].includes(body.stream)
+        ? body.stream
+        : "general";
+      const coverBg = String(body.coverBg ?? "#0F6E56").trim();
+      const descriptionBn = String(body.descriptionBn ?? "").trim();
+
+      if (!gradeId || titleBn.length < 2 || subjectBn.length < 2) {
+        return NextResponse.json({ error: "শ্রেণি, বইয়ের নাম ও বিষয় সঠিকভাবে দিন।" }, { status: 400 });
+      }
+
+      const slug = slugify("book");
+      const created = await queryOne<{ id: number; slug: string }>(
+        `INSERT INTO books (grade_id, slug, title_bn, subject_bn, stream, cover_bg, cover_accent, cover_pattern, description_bn, is_featured)
+         VALUES ($1, $2, $3, $4, $5, $6, '#E6F4EF', 'leaf', $7, TRUE)
+         RETURNING id, slug`,
+        [
+          gradeId,
+          slug,
+          titleBn,
+          subjectBn,
+          stream,
+          coverBg,
+          descriptionBn || `${titleBn} — অধ্যায়ভিত্তিক অ্যানিমেশন, ৩ডি মডেল ও কুইজ।`,
+        ]
+      );
+      return NextResponse.json({ ok: true, book: created });
+    }
+
+    if (action === "create_lesson") {
+      const bookId = Number(body.bookId);
+      const chapterNumber = Math.max(1, Number(body.chapterNumber ?? 1));
+      const chapterTitleBn = String(body.chapterTitleBn ?? "").trim();
+      const titleBn = String(body.titleBn ?? "").trim();
+      const summaryBn = String(body.summaryBn ?? "").trim();
+      const modelType = String(body.modelType ?? "plant_cell");
+      const sceneType = String(body.sceneType ?? "plant_cell");
+      const isFree = body.isFree !== false;
+      const mcqQuestion = String(body.mcqQuestion ?? "").trim() || `${titleBn} সম্পর্কে সঠিক তথ্য কোনটি?`;
+      const mcqOpt1 = String(body.mcqOpt1 ?? "").trim() || "পাঠ্যবইয়ের মূল সংজ্ঞা অনুযায়ী সঠিক";
+      const mcqOpt2 = String(body.mcqOpt2 ?? "").trim() || "অপ্রাসঙ্গিক বিকল্প";
+
+      if (!bookId || titleBn.length < 3 || chapterTitleBn.length < 2) {
+        return NextResponse.json({ error: "বই, অধ্যায় ও পাঠের শিরোনাম সঠিকভাবে দিন।" }, { status: 400 });
+      }
+
+      const ch = await queryOne<{ id: number }>(
+        `INSERT INTO chapters (book_id, chapter_number, title_bn, summary_bn)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (book_id, chapter_number) DO UPDATE SET title_bn = EXCLUDED.title_bn
+         RETURNING id`,
+        [bookId, chapterNumber, chapterTitleBn, summaryBn || titleBn]
+      );
+
+      if (!ch) throw new Error("Chapter upsert failed");
+
+      const countRow = await queryOne<{ cnt: number }>(
+        `SELECT COUNT(*)::int AS cnt FROM lessons WHERE chapter_id = $1`,
+        [ch.id]
+      );
+      const lessonNumber = (countRow?.cnt ?? 0) + 1;
+      const slug = slugify("lesson");
+
+      const content = {
+        summary_bn: summaryBn || `${titleBn} — সহজ বাংলায় অ্যানিমেশন, ৩ডি মডেল ও কুইজসহ সম্পূর্ণ পাঠ।`,
+        textbook_alignment_bn: `${chapterTitleBn} · অধ্যায় ${chapterNumber}`,
+        key_points_bn: [
+          `${titleBn}-এর মূল ধারণা পাঠ্যবইয়ের ভাষায় অনুশীলন করো।`,
+          "অ্যানিমেশন ও ৩ডি মডেল দেখে বাস্তব উদাহরণের সাথে মিলিয়ে নাও।",
+          "পরীক্ষায় ভালো নম্বরের জন্য সৃজনশীল প্রশ্ন খাতায় লিখে চর্চা করো।",
+        ],
+        video_scene: {
+          title_bn: titleBn,
+          total_duration_label: "৩:৩০",
+          scene_type: sceneType,
+          steps: [
+            {
+              title_bn: "১. মূল ধারণার সূচনা",
+              duration_sec: 5,
+              subtitle_bn: summaryBn || `${titleBn} কী এবং দৈনন্দিন জীবনে এর ভূমিকা কী — চলো দেখি।`,
+              narration_bn: "সহজ বাংলায় ধাপে ধাপে পুরো অধ্যায়টি বুঝে নেওয়া যাক।",
+              visual_focus: "intro",
+              highlight_fact: `${titleBn} বোর্ড ও স্কুল পরীক্ষার জন্য অত্যন্ত গুরুত্বপূর্ণ।`,
+            },
+            {
+              title_bn: "২. গভীর বিশ্লেষণ ও উদাহরণ",
+              duration_sec: 5,
+              subtitle_bn: "পাঠ্যবইয়ের চিত্র ও উদাহরণগুলো চোখের সামনে জীবন্ত হয়ে উঠছে।",
+              narration_bn: "প্রতিটি ধাপ মনোযোগ দিয়ে দেখলে মুখস্থ ছাড়াই মনে থাকবে।",
+              visual_focus: "detail",
+              highlight_fact: "পরীক্ষায় চিত্রসহ ব্যাখ্যা করলে পূর্ণ নম্বর পাওয়া সহজ হয়।",
+            },
+          ],
+        },
+        model_3d: {
+          title_bn: `${titleBn} — ৩ডি মডেল`,
+          instruction_bn: "মাউস বা আঙুল দিয়ে ৩৬০° ঘুরিয়ে ভেতরটা দেখো।",
+          model_type: modelType,
+          hotspots: [
+            { id: "part1", name_bn: "প্রধান গঠন অংশ", role_bn: `${titleBn}-এর মূল কেন্দ্র ও কার্যকরী অংশ।`, color: "#0F6E56" },
+            { id: "part2", name_bn: "সহায়ক অংশ", role_bn: "পুরো প্রক্রিয়াটি সচল ও ভারসাম্যপূর্ণ রাখে।", color: "#C85A24" },
+          ],
+        },
+        chart: {
+          title_bn: `${titleBn} — তুলনামূলক চিত্র`,
+          subtitle_bn: "মূল উপাদানগুলোর আপেক্ষিক গুরুত্ব (%)",
+          chart_type: "bar",
+          unit_bn: "%",
+          points: [
+            { label: "মূল ধারণা", value: 90, color: "#0F6E56", note_bn: "পাঠের কেন্দ্রীয় অংশ" },
+            { label: "বাস্তব প্রয়োগ", value: 78, color: "#C85A24", note_bn: "দৈনন্দিন জীবনে ব্যবহার" },
+            { label: "পরীক্ষায় গুরুত্ব", value: 95, color: "#1E466E", note_bn: "সৃজনশীল ও বহুনির্বাচনিতে নিয়মিত আসে" },
+          ],
+          takeaway_bn: "ধারণা পরিষ্কার করে উদাহরণসহ লিখলে এই অধ্যায় থেকে পূর্ণ নম্বর পাওয়া সম্ভব।",
+        },
+        activity: {
+          title_bn: `খেলা: ${titleBn} যাচাই করো`,
+          instruction_bn: "বাম দিকের ধারণার সাথে ডান দিকের সঠিক ব্যাখ্যা মেলাও।",
+          kind: "match_pairs",
+          pairs: [
+            { left: titleBn, right: chapterTitleBn },
+            { left: "মূল পাঠ্যবই", right: "এনসিটিবি অনুমোদিত ভাষা" },
+            { left: "৩ডি মডেল", right: "চোখে দেখে স্পষ্ট ধারণা" },
+          ],
+        },
+        quizzes: {
+          mcq: [
+            {
+              id: "q1",
+              question_bn: mcqQuestion,
+              options: [mcqOpt1, mcqOpt2, "কোনোটিই নয়", "সবগুলো ভুল"],
+              correct_index: 0,
+              hint_bn: "পাঠের মূল সারাংশটি আবার পড়ে দেখো।",
+              explanation_bn: `সঠিক উত্তর: ${mcqOpt1}।`,
+            },
+          ],
+          short: [
+            {
+              id: "sq1",
+              question_bn: `${titleBn} কাকে বলে? সংক্ষেপে ব্যাখ্যা করো।`,
+              hint_bn: "পাঠের শুরুতে দেওয়া মূল সংজ্ঞাটি লেখো।",
+              answer_bn: summaryBn || `${titleBn} পাঠ্যবইয়ের একটি গুরুত্বপূর্ণ ধারণা যা অ্যানিমেশন ও উদাহরণের মাধ্যমে ব্যাখ্যা করা হয়েছে।`,
+            },
+          ],
+          creative: {
+            stem_bn: `শ্রেণিকক্ষে শিক্ষক '${titleBn}' বিষয়টি ৩ডি মডেল ও হাতে-কলমে পরীক্ষার মাধ্যমে শিক্ষার্থীদের বুঝিয়ে দিলেন।`,
+            parts: [
+              { label: "ক", marks: 1, question_bn: `${titleBn} কী?`, hint_bn: "এক বাক্যে সংজ্ঞা।", answer_bn: summaryBn || titleBn },
+              { label: "খ", marks: 2, question_bn: "এই বিষয়টি বোঝা কেন জরুরি?", hint_bn: "বাস্তব জীবনের গুরুত্ব।", answer_bn: "দৈনন্দিন বিজ্ঞান ও উচ্চতর শ্রেণির ভিত্তি মজবুত করতে এই ধারণা অত্যন্ত জরুরি।" },
+              { label: "গ", marks: 3, question_bn: "উদ্দীপকের আলোকে মূল প্রক্রিয়াটি ব্যাখ্যা করো।", hint_bn: "ধাপে ধাপে বর্ণনা।", answer_bn: "পাঠ্যবইয়ের নিয়ম অনুসারে ধাপে ধাপে প্রক্রিয়া ও উদাহরণ লিখতে হবে।" },
+              { label: "ঘ", marks: 4, question_bn: "আমাদের দৈনন্দিন জীবনে এর প্রয়োগ বিশ্লেষণ করো।", hint_bn: "দুটি বাস্তব উদাহরণ দাও।", answer_bn: "বাস্তব জীবনের সমস্যা সমাধানে ও বিজ্ঞানমনস্ক চিন্তা গড়ে তুলতে এই পাঠের প্রয়োগ অপরিসীম।" },
+            ],
+          },
+        },
+      };
+
+      const created = await queryOne<{ id: number; slug: string }>(
+        `INSERT INTO lessons (chapter_id, lesson_number, slug, title_bn, duration_minutes, is_free, content)
+         VALUES ($1, $2, $3, $4, 8, $5, $6::jsonb)
+         RETURNING id, slug`,
+        [ch.id, lessonNumber, slug, titleBn, isFree, JSON.stringify(content)]
+      );
+      return NextResponse.json({ ok: true, lesson: created });
+    }
+
+    if (action === "update_user") {
+      const targetUserId = Number(body.userId);
+      const role = ["student", "teacher", "admin"].includes(body.role) ? body.role : "student";
+      const plan = ["free", "monthly", "quarterly", "yearly"].includes(body.plan) ? body.plan : "free";
+
+      if (!targetUserId) {
+        return NextResponse.json({ error: "সঠিক ব্যবহারকারী নির্বাচন করুন।" }, { status: 400 });
+      }
+
+      if (plan === "free") {
+        await query(
+          `UPDATE users SET role = $1, plan = 'free', subscription_expires_at = NULL WHERE id = $2`,
+          [role, targetUserId]
+        );
+      } else {
+        const planRow = await queryOne<{ duration_days: number }>(
+          `SELECT duration_days FROM subscription_plans WHERE code = $1`,
+          [plan]
+        );
+        const days = planRow?.duration_days ?? 30;
+        await query(
+          `UPDATE users
+           SET role = $1,
+               plan = $2,
+               subscription_expires_at = NOW() + ($3 || ' days')::interval
+           WHERE id = $4`,
+          [role, plan, days, targetUserId]
+        );
+      }
+      return NextResponse.json({ ok: true });
+    }
+
     return NextResponse.json({ error: "অজানা অ্যাকশন।" }, { status: 400 });
   } catch (err) {
     console.error("Admin moderate error:", err);
-    return NextResponse.json({ error: "অ্যাডমিন আপডেটে সমস্যা হয়েছে।" }, { status: 500 });
+    return NextResponse.json(
+      { error: "অ্যাডমিন আপডেটে সমস্যা হয়েছে।" },
+      { status: 500 }
+    );
   }
 }

@@ -277,7 +277,7 @@ export default function LessonStudio({
                 <h3 style={{ fontSize: 21, marginBottom: 14 }}>
                   এই পাঠে শিক্ষার্থী ও শিক্ষকদের বানানো ভিডিও ({toBn(communityVideos.length)})
                 </h3>
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 16 }}>
+                <div className="video-cards-grid">
                   {communityVideos.map((cv) => (
                     <div key={cv.id} className="card card-pad">
                       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 8 }}>

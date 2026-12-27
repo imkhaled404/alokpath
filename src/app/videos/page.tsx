@@ -56,7 +56,7 @@ export default async function VideosGalleryPage() {
           </Link>
         </div>
 
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(320px, 1fr))", gap: 20 }}>
+        <div className="video-cards-grid">
           {videos.map((v) => (
             <article key={v.id} className="card card-hover" style={{ padding: 22, display: "flex", flexDirection: "column", justifyContent: "space-between", gap: 14 }}>
               <div>

@@ -93,7 +93,7 @@ export default function QuizSection({ quizzes, onScoreChange }: Props) {
                   {toBn(idx + 1)}। {q.question_bn}
                 </div>
 
-                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 10 }}>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 220px), 1fr))", gap: 10 }}>
                   {q.options.map((opt, optIdx) => {
                     let cls = "quiz-option";
                     if (isAnswered) {
