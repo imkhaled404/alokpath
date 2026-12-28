@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BarChart3,
   BookOpen,
@@ -50,6 +50,21 @@ export default function LessonStudio({
   const [saving, setSaving] = useState(false);
   const [quizScore, setQuizScore] = useState(0);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
+  const [scrollPct, setScrollPct] = useState(12);
+
+  useEffect(() => {
+    const onScroll = () => {
+      const h = document.documentElement.scrollHeight - window.innerHeight;
+      if (h <= 0) {
+        setScrollPct(100);
+      } else {
+        setScrollPct(Math.max(8, Math.min(100, Math.round((window.scrollY / h) * 100))));
+      }
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   const ageMeta = ageGroupLabel(lesson.age_group ?? "secondary");
 
@@ -81,6 +96,7 @@ export default function LessonStudio({
 
   return (
     <div className="lesson-shell" data-age={lesson.age_group ?? "secondary"}>
+      <div className="reading-progress-bar" style={{ width: `${scrollPct}%` }} aria-hidden="true" />
       <div className="container">
         {/* Breadcrumb */}
         <nav className="breadcrumb" aria-label="অবস্থান">

@@ -20,6 +20,8 @@ import {
 import { getPlatformSettings } from "@/lib/auth";
 import { formatBdt, toBn } from "@/lib/bn";
 import BookCard from "@/components/BookCard";
+import HeroAnimatedShelf from "@/components/HeroAnimatedShelf";
+import WoodenCounters3D from "@/components/WoodenCounters3D";
 import {
   HomeBookshelfSection,
   HomeParentsTeachersSection,
@@ -29,89 +31,102 @@ import {
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [stats, grades, featuredBooks, plans, settings] = await Promise.all([
+  const [stats, grades, allBooks, plans, settings] = await Promise.all([
     getPlatformStats(),
     getGradesWithCounts(),
-    getBooks({ featuredOnly: true }),
+    getBooks(),
     getSubscriptionPlans(),
     getPlatformSettings(),
   ]);
 
+  const featuredBooks = allBooks.filter((b) => b.is_featured);
   const monthlyPlan = plans.find((p) => p.code === "monthly");
   const monthlyPrice = monthlyPlan?.price_bdt ?? 30;
   const paywallEnabled = settings.paywall_enabled === "true";
 
+  // 6 porashona.bd-style colored-top-bar feature pillars
   const pillars = [
     {
       icon: Film,
-      color: "#0F6E56",
-      bg: "#E6F4EF",
-      title: "ভিডিও-দৃশ্য",
-      desc: "বাংলা উপশিরোনামসহ ছোট অ্যানিমেশন — যেমন “মশা কামড়ালে দেহে কী ঘটে?” বা “পাতার ভেতর সূর্যের আলোয় রান্না!”",
+      color: "#ff5d8f",
+      bg: "#ffe8f0",
+      title: "ভিডিও-দৃশ্য ও শিক্ষকের লেকচার",
+      desc: "বাংলা উপশিরোনামসহ অ্যানিমেশন দৃশ্য এবং অভিজ্ঞ শিক্ষকদের ধারাবাহিক ক্লাস লেকচার সিরিজ।",
     },
     {
       icon: Box,
-      color: "#C85A24",
-      bg: "#FCEDED",
+      color: "#7b5cff",
+      bg: "#efeaff",
       title: "৩ডি মডেল",
       desc: "ভাইরাস, উদ্ভিদ কোষ, DNA, প্রিজম, সৌরজগৎ — আঙুল বা মাউস দিয়ে ৩৬০° ঘুরিয়ে ভেতরটা দেখো।",
     },
     {
       icon: BarChart3,
-      color: "#1E466E",
-      bg: "#E8F0F8",
+      color: "#38bdf8",
+      bg: "#e6f6fe",
       title: "চার্ট ও চিত্র",
       desc: "তুলনা, তরঙ্গদৈর্ঘ্য আর সংখ্যা এক নজরে — পাঠ্যবইয়ের চিত্র নতুন করে ইন্টারঅ্যাকটিভভাবে আঁকা।",
     },
     {
       icon: Gamepad2,
-      color: "#D9822B",
-      bg: "#FDF2E3",
-      title: "খেলা ও কাজ",
+      color: "#3ddc97",
+      bg: "#e3faef",
+      title: "খেলা ও ভার্চুয়াল ল্যাব",
       desc: "মেলাও, সাজাও, স্লাইডার টেনে ওহমের সূত্র বা সালোকসংশ্লেষণ পরীক্ষা করো — বইয়ের “কাজ”গুলো হাতে-কলমে।",
     },
     {
       icon: HelpCircle,
-      color: "#0D7C66",
-      bg: "#E3F6F1",
+      color: "#f59e0b",
+      bg: "#fef5dc",
       title: "কুইজ ও সৃজনশীল প্রশ্ন",
       desc: "বহুনির্বাচনি (MCQ), সংক্ষিপ্ত ও বোর্ড পরীক্ষার সৃজনশীল (উদ্দীপক + ক, খ, গ, ঘ) — সঙ্গে উত্তরের ইঙ্গিত।",
     },
     {
       icon: Palette,
-      color: "#9A4A24",
-      bg: "#FBF0E6",
+      color: "#ff8a3d",
+      bg: "#fff0e5",
       title: "বয়স বুঝে ডিজাইন",
       desc: "প্রাথমিকের ছোটদের জন্য রঙিন খেলাঘর, মাধ্যমিকের জন্য বিজ্ঞান ল্যাব, আর বড়দের জন্য পরীক্ষামুখী প্রস্তুতি।",
     },
   ];
 
+  const counterItems = [
+    { value: 12, label: "শ্রেণি (১ম–১২শ)" },
+    { value: stats.books, label: "সক্রিয় পাঠ্যবই" },
+    { value: stats.chapters, label: "প্রস্তুত অধ্যায়" },
+    { value: stats.lessons, label: "ইন্টারঅ্যাকটিভ পাঠ" },
+    { value: stats.approvedVideos, label: "শিক্ষকের লেকচার সিরিজ" },
+    { value: stats.users, label: "নিবন্ধিত শিক্ষার্থী" },
+  ];
+
   return (
     <>
-      {/* Hero Section */}
+      {/* Hero Section with Animated Wooden Bookshelf & Floating Chips */}
       <section className="hero-section">
         <div className="container">
           <div className="hero-grid">
             <div>
               <div className="hero-meta">
-                প্রথম থেকে দ্বাদশ শ্রেণি · সম্পূর্ণ বাংলায় · এনসিটিবি পাঠ্যক্রম অনুসরণে
+                প্রথম থেকে দ্বাদশ শ্রেণি · সম্পূর্ণ বাংলায় · এনসিটিবি পাঠ্যক্রম
               </div>
-              <h1 className="hero-title">বইয়ের পাতা এখন জীবন্ত!</h1>
+              <h1 className="hero-title">
+                বইয়ের পাতা এখন <span className="hero-highlight">জীবন্ত!</span>
+              </h1>
               <p className="hero-lead">
-                পাঠ্যবইয়ের প্রতিটি অধ্যায় এখানে হয়ে ওঠে অ্যানিমেশন, ৩ডি মডেল, চার্ট আর খেলা। একজন ঘরের শিক্ষকের মতো ধাপে ধাপে, সহজ বাংলায় — বয়স বুঝে সাজানো।
+                পাঠ্যবইয়ের প্রতিটি অধ্যায় এখানে হয়ে ওঠে অ্যানিমেশন, ৩ডি মডেল, চার্ট, খেলা আর অভিজ্ঞ শিক্ষকদের লেকচার সিরিজ। একজন ঘরের শিক্ষকের মতো ধাপে ধাপে, সহজ বাংলায় — বয়স বুঝে সাজানো।
               </p>
 
               <div className="hero-cta-row">
-                <Link href="/books" id="hero-open-bookshelf" className="btn btn-primary">
+                <a href="#bookshelf" id="hero-open-bookshelf" className="btn btn-primary">
                   <BookOpen size={18} />
                   <span>বইয়ের তাক খুলে দেখো</span>
-                </Link>
+                </a>
                 <Link
                   href="/lessons/class7-sci-mosquito"
                   id="hero-demo-lesson"
                   className="btn btn-secondary"
                 >
-                  <Sparkles size={17} color="#C85A24" />
+                  <Sparkles size={17} color="#be123c" />
                   <span>একটি জীবন্ত পাঠ দেখো</span>
                 </Link>
               </div>
@@ -119,15 +134,15 @@ export default async function HomePage() {
               <div className="hero-stats-strip">
                 <div className="stat-item">
                   <span className="stat-value">১২টি</span>
-                  <span className="stat-label">শ্রেণি (১ম–১২শ)</span>
+                  <span className="stat-label">শ্রেণি</span>
                 </div>
                 <div className="stat-item">
                   <span className="stat-value">{toBn(stats.books)}টি</span>
-                  <span className="stat-label">সক্রিয় পাঠ্যবই</span>
+                  <span className="stat-label">পাঠ্যবই</span>
                 </div>
                 <div className="stat-item">
                   <span className="stat-value">{toBn(stats.lessons)}টি</span>
-                  <span className="stat-label">ইন্টারঅ্যাকটিভ পাঠ</span>
+                  <span className="stat-label">অধ্যায় ও পাঠ</span>
                 </div>
                 <div className="stat-item">
                   <span className="stat-value">{toBn(stats.approvedVideos)}টি</span>
@@ -136,23 +151,7 @@ export default async function HomePage() {
               </div>
             </div>
 
-            <div className="hero-art-frame">
-              <img
-                src="/images/hero-lamp-study.jpg"
-                alt="জানালার পাশে টেবিল ল্যাম্পের আলোয় জীবন্ত পাঠ্যবই"
-              />
-              <div className="hero-art-caption">
-                <span>
-                  <strong style={{ color: "var(--ink-primary)" }}>এখনই ঘুরে দেখো:</strong> ৩ডি উদ্ভিদ কোষ, সৌরজগৎ, ওহমের সূত্র ও DNA
-                </span>
-                <Link
-                  href="/lessons/ssc-physics-ohms-law"
-                  style={{ color: "var(--brand-emerald)", fontWeight: 700, whiteSpace: "nowrap" }}
-                >
-                  খোলো →
-                </Link>
-              </div>
-            </div>
+            <HeroAnimatedShelf />
           </div>
         </div>
       </section>
@@ -160,7 +159,7 @@ export default async function HomePage() {
       {/* Two Story Videos Section */}
       <section className="section section-warm">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header" data-reveal>
             <span className="section-eyebrow">আমাদের গল্প ও শেখার পথ</span>
             <h2 className="section-title">একটি ছোট্ট গল্পে জানো আলোকপাঠের কথা</h2>
             <p className="section-subtitle">
@@ -172,48 +171,47 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* 3-Step Guide */}
+      {/* Deep Teal 3D Wooden Block Live Counters */}
+      <WoodenCounters3D items={counterItems} />
+
+      {/* 3-Step Guide with Floating Saffron Badges */}
       <section className="section">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header" data-reveal>
             <span className="section-eyebrow">কীভাবে শিখবে</span>
             <h2 className="section-title">তিন ধাপে পৌঁছে যাও তোমার অধ্যায়ে</h2>
           </div>
 
-          <div className="steps-grid">
-            <div className="card step-card">
+          <div className="steps-grid" style={{ paddingTop: 12 }}>
+            <div className="card card-hover step-card" data-reveal>
               <div className="step-num">১</div>
               <h3>শ্রেণি বাছো</h3>
               <p>
-                তাকে সাজানো আছে প্রথম থেকে দ্বাদশ শ্রেণি (নবম-দশম আর একাদশ-দ্বাদশের বই একসাথে)। তোমার শ্রেণির বাক্সে চাপ দাও।
+                কাঠের তাকে সাজানো আছে প্রথম থেকে দ্বাদশ শ্রেণি (নবম-দশম আর একাদশ-দ্বাদশের বই একসাথে)। তোমার শ্রেণির বাক্সে চাপ দাও।
               </p>
             </div>
-            <div className="card step-card">
-              <div className="step-num" style={{ background: "var(--brand-ochre-soft)", color: "#a15211" }}>
-                ২
-              </div>
+            <div className="card card-hover step-card" data-reveal>
+              <div className="step-num">২</div>
               <h3>বই বাছো</h3>
               <p>
                 বাংলা, গণিত, বিজ্ঞান, পদার্থবিজ্ঞান, জীববিজ্ঞান… তোমার চেনা পাঠ্যবইয়ের প্রচ্ছদ দেখে বইটি খোলো।
               </p>
             </div>
-            <div className="card step-card">
-              <div className="step-num" style={{ background: "var(--brand-navy-soft)", color: "var(--brand-navy)" }}>
-                ৩
-              </div>
+            <div className="card card-hover step-card" data-reveal>
+              <div className="step-num">৩</div>
               <h3>অধ্যায় পড়ো, দেখো, খেলো</h3>
               <p>
-                সূচিপত্র থেকে অধ্যায় বেছে নাও — শিক্ষকের লেকচার সিরিজ ও দৃশ্য দেখো, ৩ডি মডেল ঘোরাও, ল্যাবে পরীক্ষা করো ও কুইজ দাও।
+                ২-পাতার খোলা সূচিপত্র থেকে অধ্যায় বেছে নাও — শিক্ষকের লেকচার ও অ্যানিমেশন দেখো, ৩ডি মডেল ঘোরাও, ল্যাবে পরীক্ষা করো ও কুইজ দাও।
               </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* 6 Interactive Elements Inside Every Lesson */}
+      {/* 6 Animated Feature Pillars */}
       <section className="section section-warm">
         <div className="container">
-          <div className="section-header">
+          <div className="section-header" data-reveal>
             <span className="section-eyebrow">পাঠে যা থাকে</span>
             <h2 className="section-title">প্রতিটি অধ্যায় যেন একটি ছোট্ট অভিযান</h2>
             <p className="section-subtitle">
@@ -225,9 +223,14 @@ export default async function HomePage() {
             {pillars.map((p) => {
               const Icon = p.icon;
               return (
-                <div key={p.title} className="card pillar-card">
+                <div
+                  key={p.title}
+                  className="card pillar-card"
+                  style={{ ["--pillar-color" as string]: p.color }}
+                  data-reveal
+                >
                   <div className="pillar-icon" style={{ background: p.bg, color: p.color }}>
-                    <Icon size={21} />
+                    <Icon size={22} />
                   </div>
                   <h3>{p.title}</h3>
                   <p>{p.desc}</p>
@@ -238,47 +241,57 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Interactive Bookshelf by Class */}
-      <section className="section" id="bookshelf">
+      {/* Dark Wood Planks Interactive Bookshelf (porashona.bd signature!) */}
+      <section className="shelf-sec" id="bookshelf">
         <div className="container">
-          <div className="section-header">
-            <span className="section-eyebrow">বইয়ের তাক</span>
+          <div className="section-header" data-reveal>
+            <span style={{ display: "inline-block", fontSize: 13.5, fontWeight: 700, color: "#f59e0b", marginBottom: 8 }}>
+              কাঠের বইয়ের তাক
+            </span>
             <h2 className="section-title">কোন শ্রেণিতে পড়ো? তোমার বইটি খুঁজে নাও</h2>
-            <p className="section-subtitle">
-              বাক্সে চাপ দিলেই সেই শ্রেণির সব পাঠ্যবই ও প্রস্তুত অধ্যায় খুলে যাবে।
+            <p style={{ margin: 0, color: "#e5cfa8", fontSize: 17 }}>
+              বাক্সে চাপ দিলেই সেই শ্রেণির পাঠ্যবইগুলো কাঠের তাকে ভেসে উঠবে!
             </p>
           </div>
 
-          <HomeBookshelfSection grades={grades} />
+          <HomeBookshelfSection grades={grades} books={allBooks} />
+        </div>
+      </section>
 
-          <div style={{ marginTop: 48 }}>
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 20 }}>
-              <h3 style={{ fontSize: 23 }}>জনপ্রিয় ও সদ্য প্রস্তুত পাঠ্যবই</h3>
-              <Link href="/books" className="btn btn-ghost">
-                <span>সব বই দেখো</span>
-                <ArrowRight size={15} />
-              </Link>
+      {/* Featured 3D Swinging Textbook Covers Showcase */}
+      <section className="section">
+        <div className="container">
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 12, marginBottom: 24 }} data-reveal>
+            <div>
+              <span className="section-eyebrow">জনপ্রিয় পাঠ্যবই</span>
+              <h2 className="section-title" style={{ marginBottom: 0 }}>সদ্য প্রস্তুত ইন্টারঅ্যাকটিভ বইসমূহ</h2>
             </div>
-            <div className="books-grid">
-              {featuredBooks.slice(0, 8).map((book) => (
-                <BookCard key={book.id} book={book} />
-              ))}
-            </div>
+            <Link href="/books" className="btn btn-secondary btn-sm">
+              <span>সব বই দেখো</span>
+              <ArrowRight size={15} />
+            </Link>
+          </div>
+          <div className="books-grid">
+            {featuredBooks.slice(0, 8).map((book) => (
+              <div key={book.id} data-reveal>
+                <BookCard book={book} />
+              </div>
+            ))}
           </div>
         </div>
       </section>
 
-      {/* Teacher Lecture Series Section (No AI — Real Teachers!) */}
+      {/* Teacher Lecture Series Section (Dark Espresso) */}
       <section className="section" style={{ paddingTop: 12 }}>
         <div className="container">
-          <div className="contributor-box">
+          <div className="contributor-box" data-reveal>
             <div>
               <span
                 style={{
                   display: "inline-block",
-                  fontSize: 13,
+                  fontSize: 13.5,
                   fontWeight: 700,
-                  color: "#f6c97a",
+                  color: "#ffd58a",
                   marginBottom: 10,
                 }}
               >
@@ -286,7 +299,7 @@ export default async function HomePage() {
               </span>
               <h2>আপনার ক্লাস লেকচার, সারাদেশের শিক্ষার্থীর আলো</h2>
               <p>
-                কোনো কৃত্রিম এআই ভিডিও নয় — অভিজ্ঞ শিক্ষকেরা নিজেরাই প্রতিটি অধ্যায়ের ওপর ধারাবাহিক লেকচার সিরিজ রেকর্ড করে সরাসরি আপলোড করেন অথবা ইউটিউব লিংক যুক্ত করেন। এতে গ্রামের একজন শিক্ষার্থীও ঘরে বসে দেশের সেরা শিক্ষকদের ক্লাস করতে পারে।
+                কোনো কৃত্রিম এআই ভিডিও নয় — অভিজ্ঞ শিক্ষকেরা নিজেরাই প্রতিটি অধ্যায়ের ওপর ধারাবাহিক লেকচার সিরিজ রেকর্ড করে সাইটের নিজস্ব YouTube চ্যানেলে (Unlisted) আপলোড করেন অথবা ইউটিউব লিংক যুক্ত করেন। কেবল নিবন্ধিত শিক্ষার্থীরাই এখান থেকে দেখতে পারে।
               </p>
 
               <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "center" }}>
@@ -311,11 +324,11 @@ export default async function HomePage() {
               </div>
               <div className="contrib-step">
                 <span className="contrib-step-num">২</span>
-                <span>লেকচার সিরিজ আকারে (পর্ব ১, ২, ৩...) সরাসরি আপলোড দিন অথবা ইউটিউব লিংক যুক্ত করুন</span>
+                <span>ডিরেক্ট আপলোড দিন (সাইটের YouTube চ্যানেলে Unlisted হবে) অথবা ইউটিউব লিংক দিন</span>
               </div>
               <div className="contrib-step">
                 <span className="contrib-step-num">৩</span>
-                <span>অ্যাডমিন যাচাই করে অনুমোদন দিলেই সংশ্লিষ্ট অধ্যায়ের সাথে যুক্ত হয়ে সারাদেশের শিক্ষার্থীরা দেখবে</span>
+                <span>অ্যাডমিন অনুমোদন দিলেই কেবল আলোকপাঠের লগইন করা শিক্ষার্থীরা দেখতে পারবে</span>
               </div>
             </div>
           </div>
@@ -329,39 +342,40 @@ export default async function HomePage() {
         </div>
       </section>
 
-      {/* Free-to-Paid Transparent Bangladesh Pricing Preview */}
+      {/* Transparent Prepaid Plan Banner */}
       <section className="section">
         <div className="container">
           <div
             className="card"
+            data-reveal
             style={{
-              padding: "36px 34px",
+              padding: "36px 32px",
               display: "flex",
               flexWrap: "wrap",
               alignItems: "center",
               justifyContent: "space-between",
               gap: 24,
-              background: "linear-gradient(135deg, #fffdf9 0%, #f1f8f5 100%)",
+              background: "linear-gradient(135deg, #fffdf8 0%, #eaf6f4 100%)",
             }}
           >
             <div style={{ maxWidth: 660 }}>
               <span className="badge badge-green" style={{ marginBottom: 12 }}>
-                {paywallEnabled ? "সাশ্রয়ী প্রিপেইড প্ল্যান চালু আছে" : "ফ্রি লঞ্চ অফার চলছে · সবার জন্য উন্মুক্ত"}
+                {paywallEnabled ? "সাশ্রয়ী প্রিপেইড প্ল্যান চালু আছে" : "ফ্রি ইউজার আইডি · সাশ্রয়ী প্রিপেইড পাস"}
               </span>
-              <h2 style={{ fontSize: 28, marginBottom: 10 }}>
-                এখন সম্পূর্ণ বিনামূল্যে, ভবিষ্যতেও মাসে মাত্র {formatBdt(monthlyPrice)} থেকে!
+              <h2 style={{ fontSize: "clamp(22px, 3vw, 28px)", marginBottom: 10 }}>
+                ফ্রি ইউজার আইডি খুলে শুরু করুন — প্রিমিয়াম পাস মাসে মাত্র {formatBdt(monthlyPrice)} থেকে!
               </h2>
               <p style={{ margin: 0, color: "var(--ink-secondary)", fontSize: 16 }}>
-                বাংলাদেশের প্রতিটি শিক্ষার্থীর নাগালে রাখতে আমরা অটো-রিকারিং ঝামেলা ছাড়াই সহজ প্রিপেইড পাস (১ মাস, ৩ মাস, ১ বছর — বিকাশ/নগদ/রকেট) ব্যবস্থা প্রথম দিন থেকেই যুক্ত করে রেখেছি।
+                bKash, Nagad, SSLCommerz ও Rocket প্রিপেইড পেমেন্ট, প্রিন্টযোগ্য বিলের রসিদ এবং OWASP Top 10 নিরাপত্তা ব্যবস্থা।
               </p>
             </div>
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <Link href="/pricing" className="btn btn-primary">
-                <span>প্ল্যান ও বিকাশ পেমেন্ট দেখুন</span>
+                <span>প্ল্যান ও পেমেন্ট দেখুন</span>
                 <ArrowRight size={16} />
               </Link>
-              <Link href="/auth" className="btn btn-secondary">
-                ফ্রি অ্যাকাউন্ট খুলুন
+              <Link href="/auth?mode=register" className="btn btn-secondary">
+                ফ্রি ইউজার আইডি খুলুন
               </Link>
             </div>
           </div>

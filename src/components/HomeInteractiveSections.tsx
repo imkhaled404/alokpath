@@ -1,15 +1,18 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
-import { ArrowRight, CheckCircle2, Play } from "lucide-react";
-import type { Grade } from "@/lib/types";
+import { useMemo, useState } from "react";
+import { ArrowLeft, ArrowRight, CheckCircle2, Play } from "lucide-react";
+import type { Book, Grade } from "@/lib/types";
 import { toBn } from "@/lib/bn";
 import StoryVideoModal, { PLATFORM_STORIES, type StoryItem } from "./StoryVideoModal";
 
-interface Props {
+interface ShelfProps {
   grades: Grade[];
+  books: Book[];
 }
+
+const MINI_SPINE_COLORS = ["#be123c", "#0f766e", "#f59e0b", "#1e466e", "#7b5cff"];
 
 export function HomeStorySection() {
   const [activeStory, setActiveStory] = useState<StoryItem | null>(null);
@@ -17,7 +20,7 @@ export function HomeStorySection() {
   return (
     <>
       <div className="story-grid">
-        <article className="card card-hover story-card">
+        <article className="card card-hover story-card" data-reveal>
           <div className="story-thumb">
             <img src="/images/story-maya.jpg" alt="যে জানালায় আলো জ্বলে — মায়ার গল্প" />
             <div className="story-play-overlay">
@@ -42,7 +45,7 @@ export function HomeStorySection() {
           </div>
         </article>
 
-        <article className="card card-hover story-card">
+        <article className="card card-hover story-card" data-reveal>
           <div className="story-thumb">
             <img src="/images/story-niloy.jpg" alt="কীভাবে শিখবে: পাঁচটি সহজ উপায়" />
             <div className="story-play-overlay">
@@ -73,13 +76,34 @@ export function HomeStorySection() {
   );
 }
 
-export function HomeBookshelfSection({ grades }: Props) {
+export function HomeBookshelfSection({ grades, books }: ShelfProps) {
   const [stream, setStream] = useState<"all" | "general" | "technical" | "english_version">("all");
+  const [selectedGradeSlug, setSelectedGradeSlug] = useState<string | null>(null);
+
+  const selectedGrade = grades.find((g) => g.slug === selectedGradeSlug) ?? null;
+
+  const filteredBooks = useMemo(() => {
+    return books.filter((b) => {
+      if (selectedGradeSlug && b.grade_slug !== selectedGradeSlug) return false;
+      if (stream !== "all" && b.stream !== stream) return false;
+      return true;
+    });
+  }, [books, selectedGradeSlug, stream]);
 
   return (
     <div>
-      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: 16, marginBottom: 24 }}>
-        <div className="stream-tabs" role="tablist" aria-label="শিক্ষা মাধ্যম">
+      {/* Wooden Shelf Header Bar with Breadcrumbs & Stream Tabs */}
+      <div
+        style={{
+          display: "flex",
+          flexWrap: "wrap",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 14,
+          marginBottom: 28,
+        }}
+      >
+        <div className="shelf-tabs" role="tablist" aria-label="শিক্ষা মাধ্যম">
           {[
             { key: "all", label: "সব শ্রেণি (১ম–১২শ)" },
             { key: "general", label: "সাধারণ বাংলা মাধ্যম" },
@@ -91,7 +115,7 @@ export function HomeBookshelfSection({ grades }: Props) {
               type="button"
               role="tab"
               aria-selected={stream === tab.key}
-              className={`stream-tab ${stream === tab.key ? "active" : ""}`}
+              className={`shelf-tab ${stream === tab.key ? "active" : ""}`}
               onClick={() => setStream(tab.key as typeof stream)}
             >
               {tab.label}
@@ -99,47 +123,136 @@ export function HomeBookshelfSection({ grades }: Props) {
           ))}
         </div>
 
-        <Link href="/books" className="btn btn-secondary btn-sm">
-          <span>পুরো বইয়ের তাক দেখো</span>
-          <ArrowRight size={15} />
-        </Link>
+        <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+          {selectedGrade ? (
+            <button
+              type="button"
+              id="shelf-back-all-grades"
+              className="btn btn-amber btn-sm"
+              onClick={() => setSelectedGradeSlug(null)}
+            >
+              <ArrowLeft size={15} />
+              <span>সব শ্রেণি</span>
+            </button>
+          ) : null}
+          <Link
+            href="/books"
+            className="btn btn-secondary btn-sm"
+            style={{ background: "rgba(255,255,255,0.12)", color: "#ffe7bf", borderColor: "rgba(255,231,191,0.28)" }}
+          >
+            <span>পুরো বইয়ের তাক</span>
+            <ArrowRight size={15} />
+          </Link>
+        </div>
       </div>
 
-      <div className="grades-grid">
-        {grades.map((g) => (
-          <Link
-            key={g.slug}
-            href={`/books?grade=${g.slug}${stream !== "all" ? `&stream=${stream}` : ""}`}
-            className="card card-hover grade-box"
-          >
-            <div className="grade-box-top">
-              <span
-                className="grade-badge"
-                style={{
-                  background: `${g.accent_color}18`,
-                  color: g.accent_color,
-                }}
-              >
-                {g.short_label}
-              </span>
-              <span className="grade-ready-pill">
+      {/* Inside Selected Grade View (Seamless animated transition on wooden wall) */}
+      {selectedGrade ? (
+        <div>
+          <div style={{ marginBottom: 20, display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+            <span className="ready-pulse-badge" style={{ margin: 0 }}>
+              সব শ্রেণি › {selectedGrade.name_bn}
+            </span>
+            <span style={{ color: "#f3e0be", fontSize: 15 }}>
+              বইয়ের প্রচ্ছদে চাপ দিলেই ২-পাতার খোলা সূচিপত্র খুলে যাবে
+            </span>
+          </div>
+
+          {filteredBooks.length === 0 ? (
+            <div
+              style={{
+                padding: 32,
+                borderRadius: 16,
+                background: "rgba(255,255,255,0.08)",
+                textAlign: "center",
+                color: "#ffe7bf",
+              }}
+            >
+              <p style={{ margin: "0 0 14px" }}>এই মাধ্যমে {selectedGrade.name_bn}-র বই এখনো যুক্ত হয়নি।</p>
+              <button type="button" className="btn btn-amber btn-sm" onClick={() => setStream("all")}>
+                সব মাধ্যম দেখো
+              </button>
+            </div>
+          ) : (
+            <div className="wood-books-shelf-grid">
+              {filteredBooks.map((book, idx) => (
+                <Link
+                  key={book.id}
+                  href={`/books/${book.slug}`}
+                  className="wood-book-item"
+                  style={{ animationDelay: `${idx * 0.06}s` }}
+                >
+                  <span className="ready-pulse-badge" style={{ animation: "none" }}>
+                    {toBn(book.chapter_count)}টি অধ্যায় · {toBn(book.lesson_count)} পাঠ
+                  </span>
+                  <div
+                    className="book-cover"
+                    style={{
+                      background: `linear-gradient(145deg, ${book.cover_bg} 0%, #162420 125%)`,
+                      minHeight: 220,
+                      textAlign: "left",
+                    }}
+                  >
+                    <div>
+                      <div className="book-cover-grade">{book.grade_name_bn}</div>
+                      <div className="book-cover-title" style={{ fontSize: 18 }}>
+                        {book.title_bn}
+                      </div>
+                      <span className="book-cover-subject">{book.subject_bn}</span>
+                    </div>
+                    <div className="book-cover-footer">
+                      <span>খোলো →</span>
+                    </div>
+                  </div>
+                  <div className="slot-wood-ledge" />
+                  <span style={{ marginTop: 8, fontSize: 14, fontWeight: 700, color: "#ffe7bf" }}>
+                    {book.title_bn}
+                  </span>
+                </Link>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : (
+        /* 10 Class Boxes on Wooden Shelves with Popping Spines & Brass Nameplates */
+        <div className="wood-grades-grid">
+          {grades.map((g, idx) => (
+            <button
+              key={g.slug}
+              type="button"
+              id={`wood-grade-${g.slug}`}
+              className="wood-class-slot"
+              onClick={() => setSelectedGradeSlug(g.slug)}
+              data-reveal
+            >
+              <span className="ready-pulse-badge">
                 {toBn(g.ready_lessons_count)}টি পাঠ প্রস্তুত
               </span>
-            </div>
-            <div>
-              <h3>{g.name_bn}</h3>
-              <div className="grade-box-meta">
-                {toBn(g.book_count)}টি পাঠ্যবই ·{" "}
-                {g.age_group === "primary"
-                  ? "রঙিন খেলাঘর"
-                  : g.age_group === "junior"
-                  ? "বিজ্ঞান ল্যাব"
-                  : "পরীক্ষা প্রস্তুতি"}
+
+              <div className="mini-spines-set" aria-hidden="true">
+                {[0, 1, 2, 3, 4].map((sIdx) => (
+                  <span
+                    key={sIdx}
+                    className="mini-spine"
+                    style={{
+                      height: 46 + ((idx + sIdx * 7) % 28),
+                      background: MINI_SPINE_COLORS[(idx + sIdx) % MINI_SPINE_COLORS.length],
+                      transform: sIdx === 4 ? "rotate(-8deg)" : undefined,
+                    }}
+                  />
+                ))}
               </div>
-            </div>
-          </Link>
-        ))}
-      </div>
+
+              <div className="brass-plate">
+                <div className="brass-plate-title">{g.name_bn}</div>
+                <div className="brass-plate-meta">{toBn(g.book_count)}টি পাঠ্যবই</div>
+              </div>
+
+              <div className="slot-wood-ledge" />
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
@@ -150,20 +263,20 @@ export function HomeParentsTeachersSection() {
   return (
     <>
       <div className="split-feature">
-        <div className="hero-art-frame">
+        <div className="hero-art-frame" data-reveal>
           <img
             src="/images/parents-teachers.jpg"
             alt="অভিভাবক ও শিক্ষকদের জন্য — পাঠ্যবইয়ের সঙ্গে, বদলে নয়"
           />
           <div className="hero-art-caption">
             <span>অভিভাবক ও শিক্ষকদের নির্ভরযোগ্য সঙ্গী</span>
-            <Link href="/parents-teachers" style={{ color: "var(--brand-emerald)", fontWeight: 600 }}>
+            <Link href="/parents-teachers" style={{ color: "var(--brand-emerald)", fontWeight: 700 }}>
               বিস্তারিত পড়ুন →
             </Link>
           </div>
         </div>
 
-        <div>
+        <div data-reveal>
           <span className="section-eyebrow">অভিভাবক ও শিক্ষকদের জন্য</span>
           <h2 className="section-title">পাঠ্যবইয়ের সঙ্গে, পাঠ্যবইয়ের বদলে নয়</h2>
           <p className="section-subtitle" style={{ marginBottom: 16 }}>
@@ -172,16 +285,16 @@ export function HomeParentsTeachersSection() {
 
           <div className="trust-list">
             <div className="trust-item">
-              <CheckCircle2 size={20} color="#0F6E56" />
-              <span>শুরুতে কোনো লগইন বা টাকা লাগে না — এখনই পড়া শুরু</span>
+              <CheckCircle2 size={20} color="#0f766e" />
+              <span>ফ্রি শিক্ষার্থী/অভিভাবক ইউজার আইডি ও স্বচ্ছ বিলের রসিদ</span>
             </div>
             <div className="trust-item">
-              <CheckCircle2 size={20} color="#0F6E56" />
+              <CheckCircle2 size={20} color="#0f766e" />
               <span>কম গতির মোবাইল নেটওয়ার্ক ও ছোট ফোনেও দ্রুত চলে</span>
             </div>
             <div className="trust-item">
-              <CheckCircle2 size={20} color="#0F6E56" />
-              <span>শিক্ষকদের রিভিউ হয়ে একের পর এক নতুন অধ্যায় যোগ হচ্ছে</span>
+              <CheckCircle2 size={20} color="#0f766e" />
+              <span>অভিজ্ঞ শিক্ষকদের লেকচার সিরিজ ও নতুন অধ্যায় নিয়মিত যোগ হচ্ছে</span>
             </div>
           </div>
 
